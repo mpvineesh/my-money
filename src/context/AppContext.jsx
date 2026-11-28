@@ -72,6 +72,7 @@ import { AppContext } from './AppContextDef';
 import { THEME_IDS, DEFAULT_THEME, getThemeInfo } from '../utils/themes';
 import { BACKUP_VERSION, BACKUP_COLLECTIONS } from '../utils/backup';
 import { recurringInvestmentChanges } from '../utils/recurringInvestment';
+import { mergeHistorySnapshot } from '../utils/investmentHistory';
 import { fetchLatestNav, fetchNavOnDate } from '../utils/navService';
 import { useAuth } from './useAuth';
 import { db } from '../firebase';
@@ -305,6 +306,8 @@ function normalizeRecurringEntry(entry, customCategories = [], customSubcategori
     frequency: ['monthly', 'quarterly', 'yearly'].includes(entry?.frequency) ? entry.frequency : 'monthly',
     nextDueDate: normalizeHistoryDate(entry?.nextDueDate || entry?.dueDate, getTodayDateValue()),
     lastRecordedDate: normalizeHistoryDate(entry?.lastRecordedDate || '', ''),
+    // Set when an occurrence was recorded before its scheduled date.
+    paidEarlyDate: normalizeHistoryDate(entry?.paidEarlyDate || '', ''),
     autoCreate: Boolean(entry?.autoCreate),
     categoryValue: category?.value || '',
     categoryLabel: category?.label || '',
@@ -606,26 +609,22 @@ function buildInvestmentForSave(investment, previousInvestment = null) {
     investment?.snapshotDate || investment?.lastUpdated || mergedInvestment.lastUpdated,
     getTodayDateValue(),
   );
-  const historyByDate = new Map(
-    mergedInvestment.history.map((entry) => [entry.date, normalizeInvestmentHistoryEntry(entry, snapshotDate)]),
-  );
-
-  historyByDate.set(
+  // A contribution may already be recorded against a later date (a SIP paid before its
+  // scheduled day). mergeHistorySnapshot keeps it out of this earlier snapshot.
+  const history = mergeHistorySnapshot(
+    mergedInvestment.history.map((entry) => normalizeInvestmentHistoryEntry(entry, snapshotDate)),
     snapshotDate,
-    normalizeInvestmentHistoryEntry(
-      {
-        date: snapshotDate,
-        investedAmount: mergedInvestment.investedAmount,
-        currentValue: mergedInvestment.currentValue,
-      },
-      snapshotDate,
-    ),
-  );
+    { investedAmount: mergedInvestment.investedAmount, currentValue: mergedInvestment.currentValue },
+    previousInvestment
+      ? { investedAmount: previousInvestment.investedAmount, currentValue: previousInvestment.currentValue }
+      : null,
+  ).map((entry) => normalizeInvestmentHistoryEntry(entry, snapshotDate));
 
   const { snapshotDate: _snapshotDate, ...rest } = {
     ...mergedInvestment,
-    history: [...historyByDate.values()].sort((left, right) => left.date.localeCompare(right.date)),
-    lastUpdated: snapshotDate,
+    history,
+    // The newest snapshot may be later than the one just written.
+    lastUpdated: history[history.length - 1]?.date || snapshotDate,
   };
 
   return normalizeInvestment(rest);
@@ -1882,22 +1881,26 @@ export function AppProvider({ children }) {
     });
   }, [user]);
 
-  const markRecurringEntryRecorded = useCallback((id, recordedDate = getTodayDateValue()) => {
+  const markRecurringEntryRecorded = useCallback((id, recordedDate = getTodayDateValue(), paidEarlyDate = '') => {
     if (readOnlyRef.current) return null;
     const entry = recurringEntries.find((item) => item.id === id);
     if (!entry) return null;
 
     const nextRecordedDate = normalizeHistoryDate(recordedDate, getTodayDateValue());
+    // Recording ahead of the scheduled day must not pull the schedule earlier.
+    const anchorDate = nextRecordedDate < entry.nextDueDate ? entry.nextDueDate : nextRecordedDate;
     const updatedEntry = {
       ...entry,
       lastRecordedDate: nextRecordedDate,
-      nextDueDate: addFrequencyToDate(nextRecordedDate, entry.frequency),
+      paidEarlyDate,
+      nextDueDate: addFrequencyToDate(anchorDate, entry.frequency),
     };
 
     if (user) {
       const ref = doc(db, 'users', user.uid, 'recurringEntries', id);
       updateDoc(ref, {
         lastRecordedDate: updatedEntry.lastRecordedDate,
+        paidEarlyDate: updatedEntry.paidEarlyDate,
         nextDueDate: updatedEntry.nextDueDate,
       });
       return updatedEntry;
@@ -2042,14 +2045,22 @@ export function AppProvider({ children }) {
     const entry = recurringEntries.find((item) => item.id === id);
     if (!entry) return null;
 
-    const nextRecordedDate = normalizeHistoryDate(recordedDate, getTodayDateValue());
+    // An investment paid before its scheduled day still counts on the scheduled day, so
+    // it lands in the right month. An expense paid early counts on the day it was paid.
+    const today = getTodayDateValue();
+    const scheduledDate = normalizeHistoryDate(recordedDate, today);
+    const isEarly = scheduledDate > today;
+    const nextRecordedDate = isEarly && entry.kind !== 'investment' ? today : scheduledDate;
+    const paidEarlyDate = isEarly ? today : '';
+    // Units are bought at the NAV of the day the money actually went in.
+    const navLookupDate = isEarly ? today : scheduledDate;
     if (user) {
       // Read and advance the persisted occurrence in the same transaction as its
       // financial record. A second tab/retry sees the advanced date and is a no-op.
       const candidate = investments.find((item) => item.id === entry.linkedInvestmentId);
       let navInfo = null;
       if (entry.kind === 'investment' && candidate?.schemeCode) {
-        navInfo = await fetchNavOnDate(candidate.schemeCode, nextRecordedDate);
+        navInfo = await fetchNavOnDate(candidate.schemeCode, navLookupDate);
         if (!(navInfo?.nav > 0)) throw new Error('NAV is unavailable. Please retry this SIP later.');
       }
       return runTransaction(db, async (transaction) => {
@@ -2061,6 +2072,7 @@ export function AppProvider({ children }) {
         const occurrenceId = `recurring_${id}_${fresh.nextDueDate}`;
         const next = {
           lastRecordedDate: nextRecordedDate,
+          paidEarlyDate,
           nextDueDate: addFrequencyToDate(fresh.nextDueDate, fresh.frequency),
         };
         if (fresh.kind === 'investment') {
@@ -2096,7 +2108,7 @@ export function AppProvider({ children }) {
         // re-value the holding so invested/units/current/returns all stay correct.
         if (linkedInvestment.schemeCode) {
           try {
-            const { nav, date } = await fetchNavOnDate(linkedInvestment.schemeCode, nextRecordedDate);
+            const { nav, date } = await fetchNavOnDate(linkedInvestment.schemeCode, navLookupDate);
             if (nav > 0) {
               const newUnits = (Number(linkedInvestment.units) || 0) + amount / nav;
               updateInvestment(linkedInvestment.id, {
@@ -2107,7 +2119,7 @@ export function AppProvider({ children }) {
                 navDate: date,
                 snapshotDate: nextRecordedDate,
               });
-              return markRecurringEntryRecorded(id, nextRecordedDate);
+              return markRecurringEntryRecorded(id, nextRecordedDate, paidEarlyDate);
             }
           } catch {
             // NAV unavailable — fall through to a plain invested top-up below.
@@ -2141,7 +2153,7 @@ export function AppProvider({ children }) {
       });
     }
 
-    return markRecurringEntryRecorded(id, nextRecordedDate);
+    return markRecurringEntryRecorded(id, nextRecordedDate, paidEarlyDate);
   }, [addExpense, addInvestment, investments, markRecurringEntryRecorded, recurringEntries, updateInvestment, user, expenseCategories, expenseSubcategories, expenseTypes]);
 
   // Guard against re-recording the same due entry while its advanced nextDueDate is still in flight

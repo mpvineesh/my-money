@@ -17,6 +17,21 @@ function getTodayDateValue() {
   return timezoneAdjusted.toISOString().slice(0, 10);
 }
 
+// How far ahead "record upcoming investments" reaches, for month-end early payments.
+const EARLY_WINDOW_DAYS = 7;
+
+function addDays(dateValue, days) {
+  const date = new Date(`${dateValue}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+// An occurrence recorded before its scheduled day. Investments still count on the
+// scheduled day; expenses count on the day they were paid.
+function isEarly(entry) {
+  return entry.nextDueDate > getTodayDateValue();
+}
+
 function getMonthlyEquivalent(entry) {
   if (entry.frequency === 'quarterly') return entry.amount / 3;
   if (entry.frequency === 'yearly') return entry.amount / 12;
@@ -43,7 +58,9 @@ function isRecordedForCurrentCycle(entry) {
   const [lastYear, lastMonth] = entry.lastRecordedDate.split('-').map(Number);
   const [nextYear, nextMonth] = entry.nextDueDate.split('-').map(Number);
   const monthsApart = (nextYear - lastYear) * 12 + (nextMonth - lastMonth);
-  return monthsApart >= 0 && monthsApart <= getFrequencyMonths(entry.frequency);
+  // An expense paid early is recorded on the earlier day, which can sit one month further back.
+  const slack = entry.paidEarlyDate && entry.paidEarlyDate === entry.lastRecordedDate ? 1 : 0;
+  return monthsApart >= 0 && monthsApart <= getFrequencyMonths(entry.frequency) + slack;
 }
 
 function getDueStatus(entry) {
@@ -86,6 +103,12 @@ export default function Recurring() {
     () => recurringEntries.filter((entry) => entry.nextDueDate <= getTodayDateValue()),
     [recurringEntries],
   );
+  // Investments scheduled in the next few days, for paying them ahead (e.g. at month end).
+  const upcomingInvestments = useMemo(() => {
+    const today = getTodayDateValue();
+    const limit = addDays(today, EARLY_WINDOW_DAYS);
+    return recurringEntries.filter((entry) => entry.kind === 'investment' && entry.nextDueDate > today && entry.nextDueDate <= limit);
+  }, [recurringEntries]);
 
   // Group entries like the investments screen: investment SIPs are grouped by
   // family member (derived from their linked investment); everything else falls
@@ -117,11 +140,20 @@ export default function Recurring() {
 
   async function handleRecord(entry) {
     if (recording) return;
+    const early = isEarly(entry);
+    if (early) {
+      const message = entry.kind === 'investment'
+        ? `Record "${entry.title}" now? It is scheduled for ${formatDate(entry.nextDueDate)} and will count on that date, not today.`
+        : `Record "${entry.title}" now? It is scheduled for ${formatDate(entry.nextDueDate)}; the expense will be dated today.`;
+      if (!window.confirm(message)) return;
+    }
     setRecording(true);
     setRecordMessage('');
     try {
       await recordRecurringEntryNow(entry.id, entry.nextDueDate);
-      setRecordMessage('Entry recorded.');
+      setRecordMessage(early && entry.kind === 'investment'
+        ? `Recorded early. It counts for ${formatDate(entry.nextDueDate)}.`
+        : 'Entry recorded.');
     } catch (error) {
       setRecordMessage(error.message || 'Could not record this entry. Please retry.');
     } finally { setRecording(false); }
@@ -180,6 +212,20 @@ export default function Recurring() {
     setRecording(false);
   }
 
+  async function handleRecordUpcomingInvestments() {
+    if (recording) return;
+    const upcoming = upcomingInvestments;
+    const total = formatCurrency(upcoming.reduce((sum, entry) => sum + Number(entry.amount || 0), 0));
+    if (!window.confirm(`Record ${upcoming.length} upcoming investment${upcoming.length === 1 ? '' : 's'} totalling ${total} now? Each one counts on its scheduled date, not today.`)) return;
+    setRecording(true);
+    const results = await Promise.allSettled(upcoming.map((entry) => recordRecurringEntryNow(entry.id, entry.nextDueDate)));
+    const failures = results.filter((result) => result.status === 'rejected').length;
+    setRecordMessage(failures
+      ? `${failures} investments could not be recorded. Review them and retry.`
+      : 'Upcoming investments recorded early. Each counts on its scheduled date.');
+    setRecording(false);
+  }
+
   function renderEntryCard(entry) {
     const status = getDueStatus(entry);
     const category = entry.kind === 'expense'
@@ -215,7 +261,11 @@ export default function Recurring() {
 
         <div className="recurring-card-meta">
           {status.tone === 'success' ? (
-            <span className="recurring-recorded-note">Recorded on {formatDate(entry.lastRecordedDate)}</span>
+            <span className="recurring-recorded-note">
+              {entry.kind === 'investment' && entry.paidEarlyDate && entry.paidEarlyDate < entry.lastRecordedDate
+                ? `Paid early on ${formatDate(entry.paidEarlyDate)} · counts for ${formatDate(entry.lastRecordedDate)}`
+                : `Recorded on ${formatDate(entry.lastRecordedDate)}`}
+            </span>
           ) : null}
           <span>Next due: {formatDate(entry.nextDueDate)}</span>
           <span>Monthly impact: {formatCurrency(getMonthlyEquivalent(entry))}</span>
@@ -230,7 +280,7 @@ export default function Recurring() {
           )}
           <button type="button" className="recurring-primary-btn" disabled={recording} onClick={() => handleRecord(entry)}>
             <Save size={16} />
-            <span>Record</span>
+            <span>{entry.kind === 'investment' && isEarly(entry) ? `Record for ${formatDate(entry.nextDueDate)}` : 'Record'}</span>
           </button>
           <button type="button" className="recurring-skip-btn" onClick={() => handleSkip(entry)}>
             <SkipForward size={16} />
@@ -288,6 +338,18 @@ export default function Recurring() {
           </div>
           <button type="button" className="btn-primary" disabled={recording} onClick={handleRecordAllDue}>
             Record all due
+          </button>
+        </section>
+      ) : null}
+      {upcomingInvestments.length ? (
+        <section className="recurring-due-panel">
+          <div>
+            <p className="recurring-list-label">Pay Early</p>
+            <h2>{upcomingInvestments.length} investment{upcomingInvestments.length === 1 ? '' : 's'} scheduled in the next {EARLY_WINDOW_DAYS} days</h2>
+            <p className="recurring-early-note">Already invested? Record them now and each still counts on its scheduled date.</p>
+          </div>
+          <button type="button" className="btn-primary" disabled={recording} onClick={handleRecordUpcomingInvestments}>
+            Record upcoming investments
           </button>
         </section>
       ) : null}

@@ -388,3 +388,9 @@
     gap: 4px 12px;
   }
 }
+
+.recurring-early-note {
+  margin: 4px 0 0;
+  color: #9a3412;
+  font-size: 0.82rem;
+}
