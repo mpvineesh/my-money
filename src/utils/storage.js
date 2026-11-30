@@ -20,13 +20,14 @@ const STORAGE_KEYS = {
   SWING_TRADES: 'myMoney_swing_trades',
   CALENDAR_EVENTS: 'myMoney_calendar_events',
   RETIREMENT_PLAN: 'myMoney_retirement_plan',
+  INCOME_PLAN: 'myMoney_income_plan',
 };
 
 // Keys that hold household data mirrored from Firestore. Cleared on sign-out so the next
 // account on a shared device never starts from the previous household's data. The
-// retirement plan is excluded because it exists only in localStorage today.
+// planner assumptions are excluded because they exist only in localStorage today.
 const HOUSEHOLD_STORAGE_KEYS = Object.entries(STORAGE_KEYS)
-  .filter(([name]) => name !== 'RETIREMENT_PLAN')
+  .filter(([name]) => name !== 'RETIREMENT_PLAN' && name !== 'INCOME_PLAN')
   .map(([, key]) => key);
 
 export function clearPersistedHouseholdData() {
@@ -126,6 +127,25 @@ export function saveCash(amount) {
     localStorage.setItem(STORAGE_KEYS.CASH, JSON.stringify(Number(amount) || 0));
   } catch {
     // ignore
+  }
+}
+
+export function loadIncomePlan(ownerUid) {
+  if (!ownerUid) return null;
+  try {
+    const data = localStorage.getItem(`${STORAGE_KEYS.INCOME_PLAN}_${ownerUid}`);
+    return data ? JSON.parse(data) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveIncomePlan(ownerUid, plan) {
+  if (!ownerUid) return;
+  try {
+    localStorage.setItem(`${STORAGE_KEYS.INCOME_PLAN}_${ownerUid}`, JSON.stringify(plan));
+  } catch {
+    // Keep the planner usable when browser storage is unavailable.
   }
 }
 

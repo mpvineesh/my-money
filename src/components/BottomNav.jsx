@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
-import { LayoutDashboard, Briefcase, Target, PlusCircle, Menu, CreditCard, Wallet, Sparkles, Repeat, BellRing, CalendarRange, CalendarDays, PiggyBank, CandlestickChart, Settings as SettingsIcon } from 'lucide-react';
+import { LayoutDashboard, Briefcase, Target, PlusCircle, Menu, CreditCard, Wallet, Sparkles, Repeat, BellRing, CalendarRange, CalendarDays, PiggyBank, CandlestickChart, Settings as SettingsIcon, CircleDollarSign } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import './BottomNav.css';
 
@@ -14,6 +14,7 @@ const more = [
   ['/goals', 'Goals', Target], ['/loans', 'Loans', CreditCard],
   ['/recurring', 'Recurring', Repeat], ['/reminders', 'Reminders', BellRing],
   ['/calendar', 'Calendar', CalendarDays], ['/retirement', 'Retirement', PiggyBank],
+  ['/income-planner', 'Income Planner', CircleDollarSign],
   ['/swing-trades', 'Swing Trades', CandlestickChart], ['/insights', 'Spending Insights', Sparkles],
   ['/ai-insights', 'AI Insights', Sparkles], ['/monthly-review', 'Monthly Review', CalendarRange],
   ['/settings', 'Settings', SettingsIcon],

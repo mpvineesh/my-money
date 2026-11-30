@@ -13,6 +13,8 @@ test('updated expense and goal screens render with synthetic household data', as
     const today = new Date();
     const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
     const ctx = {
+      investments: [{ id: 'investment1', name: 'Test fund', currentValue: 50000, investedAmount: 45000 }],
+      cash: 10000,
       expenses: [{ id: 'expense1', name: 'Test grocery', amount: 500, dateTime: `${month}-01T09:00`, category: 'food', paidByName: 'Me', paymentMethod: 'upi' }],
       expenseCategories: [], expenseSubcategories: [], expenseTypes: [], expensePayers: [], expenseProjects: [], expenseBudgets: [],
       goals: [{ id: 'goal1', name: 'Emergency fund', targetAmount: 10000, currentAmount: 2500, priority: 'high', allocations: [], targetDate: '2030-12-01' }],
@@ -24,6 +26,7 @@ test('updated expense and goal screens render with synthetic household data', as
       ['pages/Expenses', '/expenses', '/expenses', 'Recent expenses'],
       ['pages/GoalDetail', '/goals/goal1', '/goals/:id', 'per month'],
       ['pages/Goals', '/goals', '/goals', 'Emergency fund'],
+      ['pages/IncomePlanner', '/income-planner', '/income-planner', 'Monthly income planner'],
       ['pages/AddPage', '/add', '/add', 'Recurring payment'],
       ['components/BottomNav', '/', '/', 'Main navigation'],
     ]) {

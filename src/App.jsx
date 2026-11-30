@@ -36,6 +36,7 @@ const MutualFunds = lazy(() => import('./pages/MutualFunds'));
 const Stocks = lazy(() => import('./pages/Stocks'));
 const Retirement = lazy(() => import('./pages/Retirement'));
 const Calendar = lazy(() => import('./pages/Calendar'));
+const IncomePlanner = lazy(() => import('./pages/IncomePlanner'));
 import { VaultProvider } from './context/VaultContext';
 import { FEATURES } from './config';
 import { useAuth } from './context/useAuth';
@@ -101,6 +102,7 @@ export default function App() {
                 <Route path="/monthly-review" element={<RequireAuth><MonthlyReview /></RequireAuth>} />
                 <Route path="/insights" element={<RequireAuth><Insights /></RequireAuth>} />
                 <Route path="/retirement" element={<RequireAuth><Retirement /></RequireAuth>} />
+                <Route path="/income-planner" element={<RequireAuth><IncomePlanner /></RequireAuth>} />
                 <Route path="/calendar" element={<RequireAuth><Calendar /></RequireAuth>} />
                 <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
                 <Route path="/family-members" element={<RequireAuth><FamilyMembers /></RequireAuth>} />
