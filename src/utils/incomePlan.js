@@ -13,6 +13,12 @@ export const DEFAULT_INCOME_PLAN = {
   assets: DEFAULT_INCOME_ASSETS,
 };
 
+export function getIncomePlanAssetTotal(visibleInvestments, cash, investmentVisibilityMember) {
+  const investmentTotal = (Array.isArray(visibleInvestments) ? visibleInvestments : [])
+    .reduce((sum, investment) => sum + (Number(investment.currentValue) || 0), 0);
+  return investmentTotal + (investmentVisibilityMember ? 0 : (Number(cash) || 0));
+}
+
 function finiteNonNegative(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? Math.max(0, number) : fallback;

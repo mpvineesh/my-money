@@ -3,8 +3,19 @@ import assert from 'node:assert/strict';
 import {
   calculateIncomePlan,
   DEFAULT_INCOME_ASSETS,
+  getIncomePlanAssetTotal,
   rebalanceIncomeAllocation,
 } from '../src/utils/incomePlan.js';
+
+test('default asset total follows the selected investment view', () => {
+  const investments = [
+    { currentValue: 20_000 },
+    { currentValue: 30_000 },
+  ];
+
+  assert.equal(getIncomePlanAssetTotal(investments, 10_000, null), 60_000);
+  assert.equal(getIncomePlanAssetTotal(investments, 10_000, { id: 'member-1' }), 50_000);
+});
 
 test('default income allocation covers the full portfolio', () => {
   const total = DEFAULT_INCOME_ASSETS.reduce((sum, asset) => sum + asset.allocationPct, 0);

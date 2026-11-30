@@ -14,6 +14,8 @@ test('updated expense and goal screens render with synthetic household data', as
     const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
     const ctx = {
       investments: [{ id: 'investment1', name: 'Test fund', currentValue: 50000, investedAmount: 45000 }],
+      visibleInvestments: [{ id: 'investment1', name: 'Test fund', currentValue: 50000, investedAmount: 45000 }],
+      investmentVisibilityMember: null,
       cash: 10000,
       expenses: [{ id: 'expense1', name: 'Test grocery', amount: 500, dateTime: `${month}-01T09:00`, category: 'food', paidByName: 'Me', paymentMethod: 'upi' }],
       expenseCategories: [], expenseSubcategories: [], expenseTypes: [], expensePayers: [], expenseProjects: [], expenseBudgets: [],
@@ -36,6 +38,10 @@ test('updated expense and goal screens render with synthetic household data', as
           createElement(AppContext.Provider, { value: ctx },
             createElement(Routes, null, createElement(Route, { path: route, element: createElement(Screen) }))))));
       assert.ok(html.includes(expected), `${module} should render its main workflow`);
+      if (module === 'pages/IncomePlanner') {
+        assert.match(html, /value="60000"/);
+        assert.match(html, /Whole family view’s tracked investments \+ cash/);
+      }
       if (module === 'pages/Expenses') {
         assert.match(html, /aria-label="Expense analysis chart duration"/);
         assert.match(html, /aria-pressed="true" class="active">6M/);

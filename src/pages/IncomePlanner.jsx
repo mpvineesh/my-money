@@ -7,6 +7,7 @@ import { loadIncomePlan, saveIncomePlan } from '../utils/storage';
 import {
   calculateIncomePlan,
   DEFAULT_INCOME_PLAN,
+  getIncomePlanAssetTotal,
   rebalanceIncomeAllocation,
 } from '../utils/incomePlan';
 import './IncomePlanner.css';
@@ -24,12 +25,13 @@ function getPlan(ownerUid) {
 }
 
 export default function IncomePlanner() {
-  const { investments, cash } = useApp();
+  const { visibleInvestments, investmentVisibilityMember, cash } = useApp();
   const { user, household } = useAuth();
   const ownerUid = household?.ownerUid || user?.uid;
+  const viewLabel = investmentVisibilityMember?.name || 'Whole family';
   const defaultAssetTotal = useMemo(
-    () => investments.reduce((sum, investment) => sum + (Number(investment.currentValue) || 0), 0) + (Number(cash) || 0),
-    [cash, investments],
+    () => getIncomePlanAssetTotal(visibleInvestments, cash, investmentVisibilityMember),
+    [cash, investmentVisibilityMember, visibleInvestments],
   );
   const [plan, setPlan] = useState(() => getPlan(ownerUid));
   const [assetsInput, setAssetsInput] = useState(null);
@@ -92,7 +94,10 @@ export default function IncomePlanner() {
               aria-label="Assets to plan with in rupees"
             />
           </span>
-          <span className="income-input-hint">Defaults to tracked investments + cash. Planning only; holdings are unchanged.</span>
+          <span className="income-input-hint">
+            Defaults to the {viewLabel} view’s tracked investments{investmentVisibilityMember ? '' : ' + cash'}.
+            Planning only; holdings are unchanged.
+          </span>
         </label>
         <label className="income-input-card">
           <span className="income-input-label">Monthly income goal (today)</span>
