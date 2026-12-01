@@ -8,6 +8,13 @@ const LIST_TTL_MS = 24 * 60 * 60 * 1000; // the full scheme list changes rarely
 
 let listPromise = null;
 
+// The provider sends dd-mm-yyyy; the app stores and compares YYYY-MM-DD.
+export function toIsoNavDate(value) {
+  const text = String(value || '').trim();
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(text);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : text;
+}
+
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 // The NAV server sleeps when idle (free hosting) and its first reply can be slow or
@@ -103,5 +110,5 @@ export async function fetchLatestNav(schemeCode) {
   const latest = data?.data?.[0];
   const nav = Number(latest?.nav);
   if (!latest || !Number.isFinite(nav)) throw new Error('No NAV data');
-  return { schemeCode: String(schemeCode), schemeName: data?.meta?.scheme_name || '', nav, date: latest.date };
+  return { schemeCode: String(schemeCode), schemeName: data?.meta?.scheme_name || '', nav, date: toIsoNavDate(latest.date) };
 }

@@ -25,10 +25,15 @@ export function mergeHistorySnapshot(history, snapshotDate, next, previous = nul
   const existing = (Array.isArray(history) ? history : []).find((entry) => entry?.date === snapshotDate) || null;
   const earlier = entries.filter((entry) => entry.date < snapshotDate);
   const later = entries.filter((entry) => entry.date > snapshotDate);
+  // Tag the snapshot with who added money when this save changed the invested total;
+  // otherwise (a NAV refresh) keep any tag already on this date.
+  const investedChanged = previous ? amount(next?.investedAmount) !== amount(previous.investedAmount) : !existing;
+  const source = (investedChanged && next?.source) || existing?.source || '';
   const snapshot = {
     date: snapshotDate,
     investedAmount: amount(next?.investedAmount),
     currentValue: amount(next?.currentValue),
+    ...(source ? { source } : {}),
   };
   if (later.length === 0) return [...earlier, snapshot];
 
@@ -47,6 +52,7 @@ export function mergeHistorySnapshot(history, snapshotDate, next, previous = nul
       investedAmount: clamp(snapshot.investedAmount - laterContribution),
       // Later contributions are excluded at cost; their gains belong to their own date.
       currentValue: clamp(snapshot.currentValue - laterContribution),
+      ...(source ? { source } : {}),
     },
     ...later.map((entry) => ({
       ...entry,

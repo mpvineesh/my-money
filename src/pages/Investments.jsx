@@ -306,7 +306,7 @@ export default function Investments() {
               {navBusy ? 'Refreshing…' : 'Refresh NAV'}
             </button>
           ) : null}
-          <button type="button" className="inv-transactions-link" onClick={() => navigate('/investments/transactions')}>
+          <button type="button" className="inv-transactions-link" onClick={() => navigate('/transactions?kind=investment')}>
             <ReceiptText size={16} />
             Transactions
           </button>
@@ -613,7 +613,7 @@ export default function Investments() {
             key={investment.id}
             investment={investment}
             onClick={() => navigate(`/investments/edit/${investment.id}`)}
-            onViewTransactions={() => navigate(`/investments/transactions?investment=${investment.id}`)}
+            onViewTransactions={() => navigate(`/transactions?investment=${investment.id}`)}
             onAddContribution={() => openContribution(investment)}
           />
         ))}

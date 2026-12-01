@@ -8,7 +8,7 @@ import ScrollToTop from './components/ScrollToTop';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Investments = lazy(() => import('./pages/Investments'));
 const InvestmentForm = lazy(() => import('./pages/InvestmentForm'));
-const InvestmentTransactions = lazy(() => import('./pages/InvestmentTransactions'));
+const Transactions = lazy(() => import('./pages/Transactions'));
 const SwingTrades = lazy(() => import('./pages/SwingTrades'));
 const SwingTradeForm = lazy(() => import('./pages/SwingTradeForm'));
 const Goals = lazy(() => import('./pages/Goals'));
@@ -74,7 +74,8 @@ export default function App() {
                 <Route path="/investments" element={<RequireAuth><Investments /></RequireAuth>} />
                 <Route path="/mutual-funds" element={<RequireAuth><MutualFunds /></RequireAuth>} />
                 <Route path="/stocks" element={<RequireAuth><Stocks /></RequireAuth>} />
-                <Route path="/investments/transactions" element={<RequireAuth><InvestmentTransactions /></RequireAuth>} />
+                <Route path="/transactions" element={<RequireAuth><Transactions /></RequireAuth>} />
+                <Route path="/investments/transactions" element={<RequireAuth><Transactions /></RequireAuth>} />
                 <Route path="/investments/new" element={<RequireAuth><InvestmentForm /></RequireAuth>} />
                 <Route path="/investments/edit/:id" element={<RequireAuth><InvestmentForm /></RequireAuth>} />
                 <Route path="/swing-trades" element={<RequireAuth><SwingTrades /></RequireAuth>} />

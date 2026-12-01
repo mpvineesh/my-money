@@ -74,6 +74,7 @@ import { BACKUP_VERSION, BACKUP_COLLECTIONS } from '../utils/backup';
 import { recurringInvestmentChanges, resolveRecurringRecordDates } from '../utils/recurringInvestment';
 import { mergeHistorySnapshot } from '../utils/investmentHistory';
 import { addMonthsToDateValue, getLocalDateValue } from '../utils/dateMath';
+import { editContributionInHistory } from '../utils/activity';
 import { fetchLatestNav, fetchNavOnDate, warmNavServer } from '../utils/navService';
 import { useAuth } from './useAuth';
 import { db } from '../firebase';
@@ -485,6 +486,8 @@ function normalizeInvestmentHistoryEntry(entry, fallbackDate = getTodayDateValue
     date: normalizeHistoryDate(entry?.date || entry?.snapshotDate || entry?.lastUpdated, fallbackDate),
     investedAmount: Number(entry?.investedAmount) || 0,
     currentValue: Number(entry?.currentValue) || 0,
+    // Who added the money on this date (auto / recurring / manual / lumpsum / edit).
+    ...(typeof entry?.source === 'string' && entry.source ? { source: entry.source } : {}),
   };
 }
 
@@ -610,13 +613,13 @@ function buildInvestmentForSave(investment, previousInvestment = null) {
   const history = mergeHistorySnapshot(
     mergedInvestment.history.map((entry) => normalizeInvestmentHistoryEntry(entry, snapshotDate)),
     snapshotDate,
-    { investedAmount: mergedInvestment.investedAmount, currentValue: mergedInvestment.currentValue },
+    { investedAmount: mergedInvestment.investedAmount, currentValue: mergedInvestment.currentValue, source: investment?.historySource },
     previousInvestment
       ? { investedAmount: previousInvestment.investedAmount, currentValue: previousInvestment.currentValue }
       : null,
   ).map((entry) => normalizeInvestmentHistoryEntry(entry, snapshotDate));
 
-  const { snapshotDate: _snapshotDate, ...rest } = {
+  const { snapshotDate: _snapshotDate, historySource: _historySource, ...rest } = {
     ...mergedInvestment,
     history,
     // The newest snapshot may be later than the one just written.
@@ -1998,6 +2001,60 @@ export function AppProvider({ children }) {
     return { ok: true, updated, total: linked.length };
   }, [investments, updateInvestment]);
 
+  // Correct or remove one investment entry (a SIP, top-up or lumpsum) by its date.
+  // `original` is { date, amount, opening }; `next` is { date, amount } (amount 0 deletes).
+  const editInvestmentEntry = useCallback(async (id, original, next) => {
+    if (readOnlyRef.current) return { ok: false, error: 'Read-only access.' };
+    const investment = investments.find((item) => item.id === id);
+    if (!investment) return { ok: false, error: 'Investment not found.' };
+    const newAmount = Number(next?.amount) || 0;
+    const newDate = normalizeHistoryDate(next?.date, original.date);
+    if (newAmount < 0) return { ok: false, error: 'Amount cannot be negative.' };
+
+    let edited;
+    try {
+      edited = editContributionInHistory(investment.history, original, { date: newDate, amount: newAmount });
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+
+    let units = Number(investment.units) || 0;
+    let currentValue = Math.max(0, (Number(investment.currentValue) || 0) + edited.investedDelta);
+    // Unit-tracked fund: units bought on the old date at its NAV come out, and the
+    // corrected amount buys units at the new date's NAV. Opening balances keep their units.
+    if (investment.schemeCode && units > 0 && !original.opening && Number(original.amount) > 0) {
+      try {
+        const [oldNav, newNav] = await Promise.all([
+          fetchNavOnDate(investment.schemeCode, original.date),
+          newAmount > 0 ? fetchNavOnDate(investment.schemeCode, newDate) : Promise.resolve(null),
+        ]);
+        units = Math.max(0, units - Number(original.amount) / oldNav.nav + (newAmount > 0 ? newAmount / newNav.nav : 0));
+        const latestNav = Number(investment.navValue) || newNav?.nav || oldNav.nav;
+        currentValue = Math.round(units * latestNav);
+      } catch {
+        return { ok: false, error: 'NAV is unavailable right now, so units cannot be re-priced. Please retry in a moment.' };
+      }
+    }
+
+    const changes = {
+      history: edited.history.map((entry) => normalizeInvestmentHistoryEntry(entry, newDate)),
+      investedAmount: Math.max(0, Math.round(((Number(investment.investedAmount) || 0) + edited.investedDelta) * 100) / 100),
+      currentValue,
+      ...(investment.schemeCode ? { units } : {}),
+      lastUpdated: edited.history[edited.history.length - 1]?.date || investment.lastUpdated,
+    };
+    if (user) {
+      await updateDoc(doc(db, 'users', user.uid, 'investments', id), changes);
+    } else {
+      setInvestments((prev) => {
+        const updated = prev.map((item) => (item.id === id ? normalizeInvestment({ ...item, ...changes }) : item));
+        saveInvestments(updated);
+        return updated;
+      });
+    }
+    return { ok: true };
+  }, [investments, user]);
+
   // Record a fresh contribution (money added) to an existing investment: both the invested amount
   // (cost basis) and current value rise by the contribution as of the given date, which writes a
   // history snapshot so it shows up as an addition in transactions and the monthly review.
@@ -2011,6 +2068,7 @@ export function AppProvider({ children }) {
       investedAmount: (Number(previousInvestment.investedAmount) || 0) + contribution,
       currentValue: (Number(previousInvestment.currentValue) || 0) + contribution,
       snapshotDate: normalizeHistoryDate(date, getTodayDateValue()),
+      historySource: 'manual',
     });
   }, [investments, updateInvestment]);
 
@@ -2037,6 +2095,7 @@ export function AppProvider({ children }) {
             navValue: nav,
             navDate,
             snapshotDate: when,
+            historySource: 'lumpsum',
           });
           return { ok: true, nav, navDate, units: contribution / nav };
         }
@@ -2048,6 +2107,7 @@ export function AppProvider({ children }) {
       investedAmount: (Number(investment.investedAmount) || 0) + contribution,
       currentValue: (Number(investment.currentValue) || 0) + contribution,
       snapshotDate: when,
+            historySource: 'lumpsum',
     });
     return { ok: true };
   }, [investments, updateInvestment]);
@@ -2089,9 +2149,9 @@ export function AppProvider({ children }) {
             const previous = normalizeInvestment({ ...investmentSnap.data(), id: investmentSnap.id });
             if (previous.schemeCode && previous.schemeCode !== candidate?.schemeCode) throw new Error('The fund changed. Please retry with its latest details.');
             const changes = recurringInvestmentChanges(previous, fresh.amount, nextRecordedDate, navInfo);
-            transaction.set(investmentRef, buildInvestmentForSave(changes, previous));
+            transaction.set(investmentRef, buildInvestmentForSave({ ...changes, historySource: auto ? 'auto' : 'recurring' }, previous));
           } else {
-            const investment = buildInvestmentForSave({ id: occurrenceId, name: fresh.title, type: fresh.investmentType, investedAmount: fresh.amount, currentValue: fresh.amount, snapshotDate: nextRecordedDate, notes: fresh.notes || '', memberId: fresh.memberId, memberName: fresh.memberName });
+            const investment = buildInvestmentForSave({ id: occurrenceId, historySource: auto ? 'auto' : 'recurring', name: fresh.title, type: fresh.investmentType, investedAmount: fresh.amount, currentValue: fresh.amount, snapshotDate: nextRecordedDate, notes: fresh.notes || '', memberId: fresh.memberId, memberName: fresh.memberName });
             transaction.set(doc(db, 'users', user.uid, 'investments', occurrenceId), investment);
           }
         } else {
@@ -2124,6 +2184,7 @@ export function AppProvider({ children }) {
                 navValue: nav,
                 navDate: date,
                 snapshotDate: nextRecordedDate,
+                historySource: auto ? 'auto' : 'recurring',
               });
               return markRecurringEntryRecorded(id, nextRecordedDate, paidEarlyDate);
             }
@@ -2135,6 +2196,7 @@ export function AppProvider({ children }) {
           investedAmount: (Number(linkedInvestment.investedAmount) || 0) + amount,
           currentValue: (Number(linkedInvestment.currentValue) || 0) + amount,
           snapshotDate: nextRecordedDate,
+                historySource: auto ? 'auto' : 'recurring',
         });
       } else {
         addInvestment({
@@ -2143,6 +2205,7 @@ export function AppProvider({ children }) {
           investedAmount: entry.amount,
           currentValue: entry.amount,
           snapshotDate: nextRecordedDate,
+                historySource: auto ? 'auto' : 'recurring',
           notes: entry.notes,
         });
       }
@@ -2654,6 +2717,7 @@ export function AppProvider({ children }) {
     aiReports,
     addInvestment,
     updateInvestment,
+    editInvestmentEntry,
     deleteInvestment,
     contributeToInvestment,
     addLumpsumToInvestment,

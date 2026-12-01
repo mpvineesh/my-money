@@ -387,7 +387,7 @@ export default function MonthlyReview() {
       <section className="monthly-review-panel monthly-review-additions">
         <div className="monthly-review-panel-head">
           <h2>Investment additions</h2>
-          <Link to="/investments/transactions">View transactions</Link>
+          <Link to="/transactions">View transactions</Link>
         </div>
         <p className="monthly-review-trend-caption">
           New money added to each holding in {formatMonthLabel(periodKey)}.
