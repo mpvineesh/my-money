@@ -353,16 +353,45 @@
   color: var(--text);
 }
 
+.txns-field input:focus {
+  outline: none;
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.15);
+}
+
+/* One box: the wrapper draws the border and focus ring; the inner input is plain. */
 .txns-input-prefix {
   display: flex;
   align-items: center;
+  gap: 6px;
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   padding-left: 12px;
+  background: var(--surface);
 }
 
-.txns-input-prefix input {
+.txns-input-prefix > span {
+  color: var(--text-soft);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.txns-input-prefix:focus-within {
+  border-color: var(--brand-500);
+  box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.15);
+}
+
+.txns-field .txns-input-prefix input,
+.txns-field .txns-input-prefix input:focus {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding: 10px 12px 10px 0;
   border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
 }
 
 .txns-sheet-note {
