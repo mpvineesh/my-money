@@ -1,7 +1,8 @@
-// Live mutual-fund NAV via mfapi.in — free, CORS-enabled, no API key. Data is
-// sourced from AMFI's daily NAV file. Browser can call it directly (no server proxy).
+// Live mutual-fund NAV sourced from AMFI via the app API server. Keeping the
+// provider request server-side avoids relying on the provider's browser CORS headers.
+import { getAiServerUrl } from './aiServer';
 
-const BASE = 'https://api.mfapi.in/mf';
+const BASE = `${getAiServerUrl()}/api/nav`;
 const LIST_CACHE_KEY = 'mf-scheme-list-v1';
 const LIST_TTL_MS = 24 * 60 * 60 * 1000; // the full scheme list changes rarely
 
@@ -15,8 +16,11 @@ export async function getSchemeList() {
   } catch { /* ignore bad cache */ }
 
   if (!listPromise) {
-    listPromise = fetch(BASE)
-      .then((r) => r.json())
+    listPromise = fetch(`${BASE}/schemes`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`NAV scheme list request failed (HTTP ${response.status}).`);
+        return response.json();
+      })
       .then((list) => {
         try { localStorage.setItem(LIST_CACHE_KEY, JSON.stringify({ at: Date.now(), list })); } catch { /* ignore */ }
         return list;
@@ -43,8 +47,8 @@ export async function searchSchemes(query, limit = 25) {
 // NAV on a specific date (nearest published NAV on/before isoDate, YYYY-MM-DD).
 // Used when recording a SIP so units are bought at that day's NAV. Returns { nav, date }.
 export async function fetchNavOnDate(schemeCode, isoDate) {
-  const r = await fetch(`${BASE}/${schemeCode}`);
-  if (!r.ok) throw new Error('NAV history fetch failed');
+  const r = await fetch(`${BASE}/${encodeURIComponent(schemeCode)}`);
+  if (!r.ok) throw new Error(`NAV history fetch failed (HTTP ${r.status}).`);
   const data = await r.json();
   const rows = data?.data || []; // dd-mm-yyyy, latest first
   const toIso = (ddmmyyyy) => {
@@ -66,8 +70,8 @@ export async function fetchNavOnDate(schemeCode, isoDate) {
 
 // Latest NAV for a scheme: { schemeCode, schemeName, nav, date }.
 export async function fetchLatestNav(schemeCode) {
-  const r = await fetch(`${BASE}/${schemeCode}/latest`);
-  if (!r.ok) throw new Error('NAV fetch failed');
+  const r = await fetch(`${BASE}/${encodeURIComponent(schemeCode)}/latest`);
+  if (!r.ok) throw new Error(`NAV fetch failed (HTTP ${r.status}).`);
   const data = await r.json();
   const latest = data?.data?.[0];
   const nav = Number(latest?.nav);

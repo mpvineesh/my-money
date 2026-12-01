@@ -57,6 +57,14 @@ Notes:
 - In Cloud Run, Firebase Admin SDK will use Application Default Credentials, so you do not need `FIREBASE_SERVICE_ACCOUNT_JSON` or `FIREBASE_SERVICE_ACCOUNT_PATH` there.
 - The endpoint is left publicly reachable because Firebase Hosting rewrites require the Cloud Run service to allow unauthenticated invocation. The route still verifies Firebase ID tokens before it does any work.
 
+The server also exposes public GET-only NAV proxy endpoints:
+
+- `/api/nav/schemes`
+- `/api/nav/:schemeCode`
+- `/api/nav/:schemeCode/latest`
+
+These proxy public AMFI-derived mutual-fund NAV data from mfapi.in so browser clients do not depend on the provider's CORS headers. Scheme codes are validated as numeric; no user or household data is sent to the provider.
+
 ## 6. Deploy Firebase Hosting
 
 ```bash

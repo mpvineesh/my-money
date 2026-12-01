@@ -8,6 +8,7 @@ import { applicationDefault, cert, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import OpenAI from 'openai';
+import { fetchNavProviderData } from './navProxy.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 8787;
@@ -738,6 +739,22 @@ app.use(express.json({ limit: '15mb' }));
 app.get('/health', (_request, response) => {
   response.json({ ok: true });
 });
+
+async function handleNavRequest(path, response, next) {
+  try {
+    const data = await fetchNavProviderData(path);
+    response.set('Cache-Control', path === 'schemes'
+      ? 'public, max-age=3600'
+      : 'public, max-age=900');
+    response.json(data);
+  } catch (error) {
+    next(error);
+  }
+}
+
+app.get('/api/nav/schemes', (request, response, next) => handleNavRequest('schemes', response, next));
+app.get('/api/nav/:schemeCode/latest', (request, response, next) => handleNavRequest(`${request.params.schemeCode}/latest`, response, next));
+app.get('/api/nav/:schemeCode', (request, response, next) => handleNavRequest(request.params.schemeCode, response, next));
 
 app.post('/api/ai/reports/monthly', requireUser, async (request, response, next) => {
   try {
