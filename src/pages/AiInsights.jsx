@@ -171,7 +171,6 @@ export default function AiInsights() {
     <div className="ai-insights-page">
       <header className="ai-header">
         <div>
-          <p className="ai-label">My Money</p>
           <h1 className="ai-title">AI Insights</h1>
           <p className="ai-subtitle">Generate monthly summaries, ask money questions, and run what-if plans from your real app data.</p>
         </div>

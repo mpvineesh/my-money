@@ -352,7 +352,6 @@ export default function Expenses() {
     <div className="expenses-page">
       <header className="expense-home-header">
         <div>
-          <p className="expense-home-label">My Money</p>
           <h1 className="expense-home-title">Expenses</h1>
         </div>
         <div className="expense-home-actions">

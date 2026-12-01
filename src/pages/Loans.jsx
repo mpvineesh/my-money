@@ -10,7 +10,6 @@ export default function Loans() {
     <div className="investments-page">
       <header className="inv-page-header">
         <div>
-          <p className="inv-page-label">My Money</p>
           <h1 className="inv-page-title">Loans</h1>
         </div>
         <Link to="/loans/new" className="btn-primary">Add Loan</Link>

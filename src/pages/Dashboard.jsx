@@ -251,7 +251,6 @@ export default function Dashboard() {
     <div className="dashboard">
       <header className="dash-header">
         <div>
-          <p className="dash-greeting">My Money</p>
           <h1 className="dash-title">Portfolio Overview</h1>
           <p className="dash-subtitle">Investment view: {portfolioScopeLabel}</p>
         </div>
