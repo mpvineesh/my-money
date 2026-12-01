@@ -1,3 +1,21 @@
+// Which date a recurring occurrence is recorded against (all YYYY-MM-DD).
+// Investments: recorded early -> the scheduled date (it belongs to that month);
+// recorded late -> the day it was actually recorded.
+// Expenses: always the earlier of the two (paid early counts today, a missed one
+// keeps its scheduled date).
+// Units are always bought at the NAV of the day the money actually goes in: today.
+export function resolveRecurringRecordDates(kind, scheduledDate, today) {
+  const isEarly = scheduledDate > today;
+  let recordDate;
+  if (kind === 'investment') recordDate = isEarly ? scheduledDate : today;
+  else recordDate = isEarly ? today : scheduledDate;
+  return {
+    recordDate,
+    paidEarlyDate: isEarly ? today : '',
+    navLookupDate: kind === 'investment' ? today : (isEarly ? today : scheduledDate),
+  };
+}
+
 // Prepare the contribution independently of persistence. Never silently record a
 // unit-tracked SIP without a usable NAV: that would leave cost and units inconsistent.
 export function recurringInvestmentChanges(previous, amount, date, navInfo) {

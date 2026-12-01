@@ -5,8 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/useApp';
 import { DEFAULT_FAMILY_MEMBER, INVESTMENT_TYPES, getTypeInfo, formatCurrency, formatCompactCurrency, calculateReturns } from '../utils/constants';
 import InvestmentCard from '../components/InvestmentCard';
-import { Briefcase, CalendarRange, CandlestickChart, ChevronRight, Landmark, Layers, ReceiptText, RefreshCw, Search, SlidersHorizontal, TrendingUp, Users } from 'lucide-react';
-import { computePortfolioXirr, compute80C } from '../utils/finance';
+import { Briefcase, CalendarRange, CandlestickChart, ChevronRight, Layers, ReceiptText, RefreshCw, Search, SlidersHorizontal, TrendingUp, Users } from 'lucide-react';
 import { Area, ComposedChart, LineChart, Line, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import './Investments.css';
 
@@ -140,8 +139,6 @@ export default function Investments() {
     setTimeout(() => setNavMsg(''), 4000);
   }
 
-  const portfolioXirr = useMemo(() => computePortfolioXirr(visibleInvestments), [visibleInvestments]);
-  const tax80c = useMemo(() => compute80C(visibleInvestments), [visibleInvestments]);
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('all');
@@ -307,36 +304,6 @@ export default function Investments() {
           </div>
         </div>
       </header>
-
-      {(portfolioXirr != null || tax80c.eligibleCount > 0) ? (
-        <section className="inv-returns-panel">
-          {portfolioXirr != null ? (
-            <div className="inv-returns-stat">
-              <div className="inv-returns-icon"><TrendingUp size={18} /></div>
-              <div>
-                <span className="inv-returns-label">Estimated return (XIRR)</span>
-                <strong className={`inv-returns-value ${portfolioXirr >= 0 ? 'positive' : 'negative'}`}>
-                  {portfolioXirr >= 0 ? '+' : ''}{(portfolioXirr * 100).toFixed(1)}%
-                </strong>
-                <span className="inv-returns-note">Assumes each holding was invested on its start date</span>
-              </div>
-            </div>
-          ) : null}
-          {tax80c.eligibleCount > 0 ? (
-            <div className="inv-returns-stat">
-              <div className="inv-returns-icon"><Landmark size={18} /></div>
-              <div className="inv-returns-grow">
-                <span className="inv-returns-label">80C used · {tax80c.fyLabel}</span>
-                <strong className="inv-returns-value">
-                  {formatCompactCurrency(tax80c.used)} <em>/ {formatCompactCurrency(tax80c.limit)}</em>
-                </strong>
-                <div className="inv-80c-bar"><div style={{ width: `${tax80c.percent}%` }} /></div>
-                <span className="inv-returns-note">{formatCompactCurrency(tax80c.remaining)} of headroom left</span>
-              </div>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
 
       {visibleInvestments.length > 0 ? (
         <section className="inv-family-panel">

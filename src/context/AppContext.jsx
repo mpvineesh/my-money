@@ -71,8 +71,9 @@ import {
 import { AppContext } from './AppContextDef';
 import { THEME_IDS, DEFAULT_THEME, getThemeInfo } from '../utils/themes';
 import { BACKUP_VERSION, BACKUP_COLLECTIONS } from '../utils/backup';
-import { recurringInvestmentChanges } from '../utils/recurringInvestment';
+import { recurringInvestmentChanges, resolveRecurringRecordDates } from '../utils/recurringInvestment';
 import { mergeHistorySnapshot } from '../utils/investmentHistory';
+import { addMonthsToDateValue } from '../utils/dateMath';
 import { fetchLatestNav, fetchNavOnDate } from '../utils/navService';
 import { useAuth } from './useAuth';
 import { db } from '../firebase';
@@ -251,12 +252,7 @@ function normalizeExpenseBudgets(expenseBudgets, customCategories = [], customSu
 }
 
 function addMonthsToDate(dateValue, monthsToAdd) {
-  const [year, month, day] = String(dateValue || '').split('-').map(Number);
-  if (!year || !month || !day) return getTodayDateValue();
-
-  const nextDate = new Date(year, month - 1, day);
-  nextDate.setMonth(nextDate.getMonth() + monthsToAdd);
-  return nextDate.toISOString().slice(0, 10);
+  return addMonthsToDateValue(dateValue, monthsToAdd) || getTodayDateValue();
 }
 
 function addFrequencyToDate(dateValue, frequency) {
@@ -1887,8 +1883,9 @@ export function AppProvider({ children }) {
     if (!entry) return null;
 
     const nextRecordedDate = normalizeHistoryDate(recordedDate, getTodayDateValue());
-    // Recording ahead of the scheduled day must not pull the schedule earlier.
-    const anchorDate = nextRecordedDate < entry.nextDueDate ? entry.nextDueDate : nextRecordedDate;
+    // Always advance from the scheduled day: recording early must not pull the schedule
+    // earlier, and recording late must not push it later.
+    const anchorDate = isValidDateValue(entry.nextDueDate) ? entry.nextDueDate : nextRecordedDate;
     const updatedEntry = {
       ...entry,
       lastRecordedDate: nextRecordedDate,
@@ -2045,15 +2042,9 @@ export function AppProvider({ children }) {
     const entry = recurringEntries.find((item) => item.id === id);
     if (!entry) return null;
 
-    // An investment paid before its scheduled day still counts on the scheduled day, so
-    // it lands in the right month. An expense paid early counts on the day it was paid.
     const today = getTodayDateValue();
     const scheduledDate = normalizeHistoryDate(recordedDate, today);
-    const isEarly = scheduledDate > today;
-    const nextRecordedDate = isEarly && entry.kind !== 'investment' ? today : scheduledDate;
-    const paidEarlyDate = isEarly ? today : '';
-    // Units are bought at the NAV of the day the money actually went in.
-    const navLookupDate = isEarly ? today : scheduledDate;
+    const { recordDate: nextRecordedDate, paidEarlyDate, navLookupDate } = resolveRecurringRecordDates(entry.kind, scheduledDate, today);
     if (user) {
       // Read and advance the persisted occurrence in the same transaction as its
       // financial record. A second tab/retry sees the advanced date and is a no-op.

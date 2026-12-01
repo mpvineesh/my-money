@@ -9,34 +9,16 @@ import {
   getTypeInfo,
   isValidDateValue,
 } from '../utils/constants';
+import { buildInvestmentTransactions } from '../utils/investmentTransactions';
 import './InvestmentTransactions.css';
-
-// Each change in an investment's current value is an addition (or reduction). The running total is
-// the cumulative invested-in/value at that point, i.e. the current value after the change.
-function buildInvestmentTransactions(investment) {
-  const history = [...(investment.history || [])]
-    .filter((entry) => isValidDateValue(entry.date))
-    .sort((left, right) => left.date.localeCompare(right.date));
-
-  let previousValue = 0;
-  const rows = [];
-  history.forEach((entry, index) => {
-    const total = Number(entry.currentValue) || 0;
-    const added = index === 0 ? total : total - previousValue;
-    previousValue = total;
-    if (added !== 0 || index === 0) rows.push({ date: entry.date, added, total });
-  });
-
-  return rows;
-}
 
 function TransactionTable({ group }) {
   return (
     <div className="txn-table">
       <div className="txn-row txn-row-head">
         <span>Date</span>
-        <span>Amount added</span>
-        <span>Total</span>
+        <span>Principal added</span>
+        <span>Total invested</span>
       </div>
       {[...group.transactions].reverse().map((transaction, index) => (
         <div key={`${group.id}-${transaction.date}-${index}`} className="txn-row">
@@ -45,7 +27,7 @@ function TransactionTable({ group }) {
             {transaction.added < 0 ? <TrendingDown size={14} /> : <TrendingUp size={14} />}
             {transaction.added >= 0 ? '+' : ''}{formatCurrency(transaction.added)}
           </span>
-          <span className="txn-total">{formatCurrency(transaction.total)}</span>
+          <span className="txn-total">{formatCurrency(transaction.totalInvested)}</span>
         </div>
       ))}
     </div>
@@ -70,15 +52,19 @@ export default function InvestmentTransactions() {
         name: investment.name,
         type: investment.type,
         memberName: investment.memberName || DEFAULT_FAMILY_MEMBER.name,
-        total: Number(investment.currentValue) || 0,
-        transactions: buildInvestmentTransactions(investment),
+        currentValue: Number(investment.currentValue) || 0,
+        totalInvested: Number(investment.investedAmount) || 0,
+        transactions: buildInvestmentTransactions({
+          ...investment,
+          history: (investment.history || []).filter((entry) => isValidDateValue(entry.date)),
+        }),
       }))
       .filter((group) => group.transactions.length > 0)
-      .sort((left, right) => right.total - left.total);
+      .sort((left, right) => right.currentValue - left.currentValue);
   }, [focusedId, visibleInvestments]);
 
   const totals = useMemo(() => {
-    const totalValue = groups.reduce((sum, group) => sum + group.total, 0);
+    const totalValue = groups.reduce((sum, group) => sum + group.currentValue, 0);
     return { totalValue };
   }, [groups]);
 
@@ -120,8 +106,8 @@ export default function InvestmentTransactions() {
               </div>
             </div>
             <div className="txn-detail-total">
-              <span>Total</span>
-              <strong>{formatCurrency(groups[0].total)}</strong>
+              <span>Current value</span>
+              <strong>{formatCurrency(groups[0].currentValue)}</strong>
             </div>
           </div>
           <TransactionTable group={groups[0]} />
@@ -130,7 +116,7 @@ export default function InvestmentTransactions() {
         <>
           <section className="txn-summary">
             <div className="txn-summary-stat">
-              <span>Total value</span>
+              <span>Current value</span>
               <strong>{formatCurrency(totals.totalValue)}</strong>
             </div>
           </section>
@@ -148,8 +134,8 @@ export default function InvestmentTransactions() {
                     </div>
                   </div>
                   <div className="txn-card-total">
-                    <span>Total</span>
-                    <strong>{formatCurrency(group.total)}</strong>
+                    <span>Current value</span>
+                    <strong>{formatCurrency(group.currentValue)}</strong>
                   </div>
                 </div>
 

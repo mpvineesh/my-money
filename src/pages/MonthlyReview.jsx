@@ -6,8 +6,8 @@ import { AlertTriangle, BellRing, Briefcase, CalendarRange, Repeat, Target, Wall
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import NativePickerField from '../components/NativePickerField';
 import { useApp } from '../context/useApp';
+import { buildMonthlyInvestmentAdditions } from '../utils/investmentTransactions';
 import {
-  DEFAULT_FAMILY_MEMBER,
   formatCurrency,
   formatCompactCurrency,
   formatDate,
@@ -145,26 +145,7 @@ export default function MonthlyReview() {
     // Each history entry's investedAmount is the cumulative invested principal as of that snapshot
     // date, not a per-period contribution. New money invested in a holding during the month is the
     // increase from the latest snapshot before the month to the latest snapshot within it.
-    const investmentAdditions = monthlyInvestmentAdds
-      .map((investment) => {
-        const history = [...(investment.history || [])].sort((left, right) => left.date.localeCompare(right.date));
-        const monthEntries = history.filter((entry) => getPeriodKey(entry.date) === periodKey);
-        if (!monthEntries.length) return null;
-        const lastMonthEntry = monthEntries[monthEntries.length - 1];
-        const endOfMonthInvested = Number(lastMonthEntry.investedAmount) || 0;
-        const priorEntry = [...history].reverse().find((entry) => getPeriodKey(entry.date) < periodKey);
-        const baselineInvested = priorEntry ? (Number(priorEntry.investedAmount) || 0) : 0;
-        return {
-          id: investment.id,
-          name: investment.name,
-          type: investment.type,
-          memberName: investment.memberName || DEFAULT_FAMILY_MEMBER.name,
-          date: lastMonthEntry.date,
-          added: endOfMonthInvested - baselineInvested,
-        };
-      })
-      .filter((item) => item && item.added !== 0)
-      .sort((left, right) => right.added - left.added);
+    const investmentAdditions = buildMonthlyInvestmentAdditions(monthlyInvestmentAdds, periodKey);
     const investedThisMonth = investmentAdditions.reduce((sum, item) => sum + item.added, 0);
 
     const budgetItems = expenseBudgets
@@ -269,15 +250,25 @@ export default function MonthlyReview() {
           <Link to="/investments">Open investments</Link>
         </div>
         <p className="monthly-review-trend-caption">
-          New money invested each month · {trendDuration === 'all' ? 'all recorded history' : trendDuration === '1y' ? '12 months' : '6 months'}, ending {formatMonthLabel(periodKey)}.
+          Bars show new money invested; the line shows total invested on a separate scale · {trendDuration === 'all' ? 'all recorded history' : trendDuration === '1y' ? '12 months' : '6 months'}, ending {formatMonthLabel(periodKey)}.
         </p>
         {review.investmentTrend.some((point) => point.invested !== 0) ? (
           <div className="monthly-review-trend-chart">
             <ResponsiveContainer width="100%" height={240}>
-              <ComposedChart data={review.investmentTrend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <ComposedChart data={review.investmentTrend} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
                 <YAxis
+                  yAxisId="monthly"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: '#64748b', fontSize: 12 }}
+                  tickFormatter={(value) => formatCompactCurrency(value)}
+                  width={52}
+                />
+                <YAxis
+                  yAxisId="cumulative"
+                  orientation="right"
                   tickLine={false}
                   axisLine={false}
                   tick={{ fill: '#64748b', fontSize: 12 }}
@@ -285,8 +276,8 @@ export default function MonthlyReview() {
                   width={52}
                 />
                 <Tooltip content={<TrendTooltip />} cursor={{ fill: 'rgba(15, 118, 110, 0.06)' }} />
-                <Bar dataKey="invested" fill="#0f766e" radius={[6, 6, 0, 0]} maxBarSize={36} name="Invested" />
-                <Line type="monotone" dataKey="cumulative" stroke={themePrimary} strokeWidth={2} dot={false} name="Total invested" />
+                <Bar yAxisId="monthly" dataKey="invested" fill="#0f766e" radius={[6, 6, 0, 0]} maxBarSize={36} name="Monthly additions" />
+                <Line yAxisId="cumulative" type="monotone" dataKey="cumulative" stroke={themePrimary} strokeWidth={2} dot={false} name="Total invested" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
