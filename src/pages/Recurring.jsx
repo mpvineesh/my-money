@@ -39,6 +39,12 @@ function getMonthlyEquivalent(entry) {
   return entry.amount;
 }
 
+function formatShortDate(value) {
+  const [year, month, day] = String(value || '').split('-').map(Number);
+  if (!year || !month || !day) return '';
+  return new Date(year, month - 1, day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 function formatFrequencyLabel(frequency) {
   if (frequency === 'quarterly') return 'Quarterly';
   if (frequency === 'yearly') return 'Yearly';
@@ -187,32 +193,24 @@ export default function Recurring() {
     const dueCount = funds.filter((entry) => entry.nextDueDate <= getTodayDateValue()).length;
     const autoCount = funds.filter((entry) => entry.autoCreate).length;
     return (
-      <article className="recurring-card recurring-fund-card">
-        <div className="recurring-card-top">
-          <div className="recurring-fund-title">
-            <span className="recurring-fund-icon"><Layers size={18} /></span>
-            <div>
-              <div className="recurring-card-title-row">
-                <strong>Mutual Funds</strong>
-                <span className="recurring-group-count">{funds.length} SIP{funds.length === 1 ? '' : 's'}</span>
-                {dueCount ? <span className="recurring-status recurring-status-danger">{dueCount} due</span> : null}
-                {autoCount === funds.length ? <span className="recurring-auto-badge">Auto</span> : null}
-              </div>
-              <p>Next due {formatDate(nextDue)} · {formatCurrency(monthly)}/mo</p>
-            </div>
-          </div>
-          <div className="recurring-card-amount">{formatCurrency(funds.reduce((sum, entry) => sum + Number(entry.amount || 0), 0))}</div>
-        </div>
-        <div className="recurring-card-actions">
-          <button type="button" className="recurring-primary-btn" disabled={recording} onClick={() => handleRecordFunds(group, funds)}>
-            <Save size={16} />
-            <span>Record all {funds.length}</span>
-          </button>
-          <button type="button" className="recurring-review-btn" aria-expanded={expanded} onClick={() => toggleFunds(group.key)}>
-            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            <span>{expanded ? 'Hide funds' : 'Show funds'}</span>
-          </button>
-        </div>
+      <article className="recurring-row recurring-fund-row">
+        <button type="button" className="recurring-fund-toggle" aria-expanded={expanded} onClick={() => toggleFunds(group.key)}>
+          <span className="recurring-fund-icon"><Layers size={16} /></span>
+          <span className="recurring-row-main">
+            <span className="recurring-row-title">
+              <strong>Mutual Funds</strong>
+              <span className="recurring-group-count">{funds.length}</span>
+              {dueCount ? <span className="recurring-status recurring-status-danger">{dueCount} due</span> : null}
+              {autoCount === funds.length ? <span className="recurring-auto-badge">Auto</span> : null}
+            </span>
+            <span className="recurring-row-meta">{formatCurrency(monthly)}/mo · Next {formatDate(nextDue)}</span>
+          </span>
+          {expanded ? <ChevronUp size={18} className="recurring-fund-chevron" /> : <ChevronDown size={18} className="recurring-fund-chevron" />}
+        </button>
+        <button type="button" className="recurring-mini-btn primary" disabled={recording} onClick={() => handleRecordFunds(group, funds)}>
+          <Save size={15} />
+          <span>Record all</span>
+        </button>
         {expanded ? <div className="recurring-fund-list">{funds.map(renderEntryCard)}</div> : null}
       </article>
     );
@@ -335,53 +333,55 @@ export default function Recurring() {
       ? (linkedInvestment ? `→ ${linkedInvestment.name}` : getTypeInfo(entry.investmentType).label)
       : [category?.label, subcategory?.label].filter(Boolean).join(' / ') || 'Expense';
 
+    const metaParts = [
+      entry.kind === 'expense' ? scopeLabel : (linkedInvestment && linkedInvestment.name !== entry.title ? linkedInvestment.name : ''),
+      entry.frequency && entry.frequency !== 'monthly' ? formatFrequencyLabel(entry.frequency) : '',
+      status.tone === 'success' && entry.kind === 'investment' && entry.paidEarlyDate && entry.paidEarlyDate < entry.lastRecordedDate
+        ? `Paid early ${formatShortDate(entry.paidEarlyDate)}`
+        : '',
+      `Next ${formatDate(entry.nextDueDate)}`,
+    ].filter(Boolean);
+
     return (
-      <article key={entry.id} className="recurring-card">
-        <div className="recurring-card-top">
-          <div>
-            <div className="recurring-card-title-row">
-              <strong>{entry.title}</strong>
-              <span className={`recurring-status recurring-status-${status.tone}`}>{status.label}</span>
-              {entry.autoCreate ? <span className="recurring-auto-badge" title="Recorded automatically on its due date">Auto</span> : null}
-            </div>
-            <p>{entry.kind === 'investment' ? 'Investment' : 'Expense'} · {formatFrequencyLabel(entry.frequency)} · {scopeLabel}</p>
-          </div>
-          <div className="recurring-card-amount">{formatCurrency(entry.amount)}</div>
-        </div>
-
-        <div className="recurring-card-meta">
-          {status.tone === 'success' ? (
-            <span className="recurring-recorded-note">
-              {entry.kind === 'investment' && entry.paidEarlyDate && entry.paidEarlyDate < entry.lastRecordedDate
-                ? `Paid early on ${formatDate(entry.paidEarlyDate)} · counts for ${formatDate(entry.lastRecordedDate)}`
-                : `Recorded on ${formatDate(entry.lastRecordedDate)}`}
+      <article key={entry.id} className="recurring-row">
+        <div className="recurring-row-main">
+          <div className="recurring-row-title">
+            <strong>{entry.title}</strong>
+            <span className={`recurring-status recurring-status-${status.tone}`}>
+              {status.tone === 'success' && entry.lastRecordedDate ? `Recorded ${formatShortDate(entry.lastRecordedDate)}` : status.label}
             </span>
-          ) : null}
-          <span>Next due: {formatDate(entry.nextDueDate)}</span>
-          <span>Monthly impact: {formatCurrency(getMonthlyEquivalent(entry))}</span>
+            {entry.autoCreate ? <span className="recurring-auto-badge" title="Recorded automatically on its due date">Auto</span> : null}
+          </div>
+          <p className="recurring-row-meta">{metaParts.join(' · ')}</p>
         </div>
-
-        <div className="recurring-card-actions">
-          {linkedInvestment ? null : (
-            <button type="button" className="recurring-review-btn" onClick={() => handleReview(entry)}>
-              <Eye size={16} />
-              <span>Review</span>
+        <div className="recurring-row-side">
+          <span className="recurring-row-amount">{formatCurrency(entry.amount)}</span>
+          <div className="recurring-row-actions">
+            {linkedInvestment ? null : (
+              <button type="button" className="recurring-mini-btn" title="Review" aria-label={`Review ${entry.title}`} onClick={() => handleReview(entry)}>
+                <Eye size={15} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="recurring-mini-btn primary"
+              disabled={recording}
+              title={entry.kind === 'investment' && isEarly(entry) ? `Record for ${formatDate(entry.nextDueDate)}` : 'Record'}
+              onClick={() => handleRecord(entry)}
+            >
+              <Save size={15} />
+              <span>Record</span>
             </button>
-          )}
-          <button type="button" className="recurring-primary-btn" disabled={recording} onClick={() => handleRecord(entry)}>
-            <Save size={16} />
-            <span>{entry.kind === 'investment' && isEarly(entry) ? `Record for ${formatDate(entry.nextDueDate)}` : 'Record'}</span>
-          </button>
-          <button type="button" className="recurring-skip-btn" onClick={() => handleSkip(entry)}>
-            <SkipForward size={16} />
-            <span>Skip</span>
-          </button>
-          <button type="button" className="recurring-icon-btn" onClick={() => handleEdit(entry)}>
-            <Pencil size={16} />
-          </button>
-          <button type="button" className="recurring-icon-btn danger" onClick={() => handleDelete(entry.id)}>
-            <Trash2 size={16} />
-          </button>
+            <button type="button" className="recurring-mini-btn" title="Skip this occurrence" aria-label={`Skip ${entry.title}`} onClick={() => handleSkip(entry)}>
+              <SkipForward size={15} />
+            </button>
+            <button type="button" className="recurring-mini-btn" title="Edit" aria-label={`Edit ${entry.title}`} onClick={() => handleEdit(entry)}>
+              <Pencil size={15} />
+            </button>
+            <button type="button" className="recurring-mini-btn danger" title="Delete" aria-label={`Delete ${entry.title}`} onClick={() => handleDelete(entry.id)}>
+              <Trash2 size={15} />
+            </button>
+          </div>
         </div>
       </article>
     );
@@ -445,20 +445,16 @@ export default function Recurring() {
       ) : null}
 
       {sipEntries.length ? (
-        <section className="recurring-due-panel recurring-auto-panel">
-          <div>
-            <p className="recurring-list-label">Auto-record</p>
-            <h2>{manualSipCount ? `${manualSipCount} of ${sipEntries.length} SIPs are recorded by hand` : `All ${sipEntries.length} SIPs record automatically`}</h2>
-            <p className="recurring-early-note">
-              {manualSipCount
-                ? 'SIPs are bank auto-debits. Turn on auto-record and each one is added on its due date when you open the app.'
-                : 'Each SIP is added on its due date when you open the app. You can still record or skip one by hand.'}
-            </p>
-          </div>
-          <button type="button" className={manualSipCount ? 'btn-primary' : 'recurring-skip-btn'} onClick={() => setAutoRecordForAllSips(Boolean(manualSipCount))}>
-            {manualSipCount ? 'Auto-record all SIPs' : 'Turn off'}
+        <div className={`recurring-auto-bar ${manualSipCount ? '' : 'on'}`}>
+          <span>
+            {manualSipCount
+              ? <><strong>Auto-record is off</strong> for {manualSipCount} of {sipEntries.length} SIPs</>
+              : <><strong>Auto-record on</strong> · SIPs are added on their due date</>}
+          </span>
+          <button type="button" onClick={() => setAutoRecordForAllSips(Boolean(manualSipCount))}>
+            {manualSipCount ? 'Turn on' : 'Turn off'}
           </button>
-        </section>
+        </div>
       ) : null}
 
       <section className="recurring-list-panel">

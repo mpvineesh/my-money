@@ -406,32 +406,244 @@
   background: var(--brand-50);
 }
 
-.recurring-fund-card {
+/* Compact list rows */
+.recurring-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.recurring-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.recurring-row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.recurring-row-title strong {
+  color: var(--text);
+  font-size: 0.92rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recurring-row-title .recurring-status,
+.recurring-row-title .recurring-auto-badge,
+.recurring-row-title .recurring-group-count {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  font-size: 0.68rem;
+  height: auto;
+}
+
+.recurring-row-meta {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recurring-row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.recurring-row-amount {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.recurring-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.recurring-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 9px;
+  background: var(--surface-3);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.recurring-mini-btn.primary {
+  background: var(--brand-50);
+  color: var(--brand-700);
+  padding: 0 10px;
+}
+
+.recurring-mini-btn.danger {
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.recurring-mini-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Mutual fund group */
+.recurring-fund-row {
+  flex-wrap: wrap;
   border-color: var(--brand-200);
 }
 
-.recurring-fund-title {
+.recurring-fund-toggle {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
 }
 
 .recurring-fund-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   background: var(--brand-50);
   color: var(--brand-600);
   flex-shrink: 0;
 }
 
+.recurring-fund-chevron {
+  color: var(--text-soft);
+  flex-shrink: 0;
+}
+
 .recurring-fund-list {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: 6px;
+  flex-basis: 100%;
+  margin-top: 4px;
+  padding-top: 10px;
   border-top: 1px dashed var(--border);
+}
+
+.recurring-fund-list .recurring-row {
+  border: none;
+  border-radius: 10px;
+  background: var(--surface-3);
+  padding: 8px 10px;
+}
+
+/* Auto-record bar */
+.recurring-auto-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--text-soft);
+}
+
+.recurring-auto-bar strong {
+  color: var(--text);
+}
+
+.recurring-auto-bar button {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: none;
+  background: var(--brand-600);
+  color: white;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.recurring-auto-bar.on button {
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
+.recurring-list {
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .recurring-list-panel {
+    padding: 14px;
+    border-radius: 20px;
+  }
+
+  .recurring-groups {
+    gap: 14px;
+  }
+
+  .recurring-row-meta {
+    white-space: normal;
+  }
+
+  /* Title and details on top; amount and actions share one line beneath. */
+  .recurring-row:not(.recurring-fund-row) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .recurring-row-side {
+    flex-basis: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* Let long names truncate instead of widening the page. */
+.recurring-groups,
+.recurring-list,
+.recurring-fund-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.recurring-row,
+.recurring-fund-list {
+  min-width: 0;
+}
+
+.recurring-fund-row .recurring-row-meta {
+  white-space: nowrap;
 }
