@@ -6,6 +6,7 @@ import { getTodayDateValue } from '../utils/netWorthHistory';
 import { searchSchemes, fetchLatestNav } from '../utils/navService';
 import { ArrowLeft, Plus, Save, Trash2, Users, X } from 'lucide-react';
 import './InvestmentForm.css';
+import { findDuplicateHolding, mergeIntoHolding } from '../utils/holdings';
 
 const ADD_MEMBER_VALUE = '__add_member__';
 
@@ -222,6 +223,13 @@ export default function InvestmentForm() {
     if (isEdit) {
       updateInvestment(id, data);
     } else {
+      const existing = findDuplicateHolding(investments, data);
+      if (existing && window.confirm(`${data.memberName} already has "${existing.name}". Add this amount to that holding instead of creating a duplicate?`)) {
+        updateInvestment(existing.id, { ...mergeIntoHolding(existing, data), snapshotDate: data.snapshotDate });
+        if (sourceRecurringId) markRecurringEntryRecorded(sourceRecurringId, data.snapshotDate);
+        navigate(returnTo);
+        return;
+      }
       addInvestment(data);
       if (sourceRecurringId) markRecurringEntryRecorded(sourceRecurringId, data.snapshotDate);
     }
@@ -307,6 +315,21 @@ export default function InvestmentForm() {
             ))}
           </div>
         </div>
+
+        {isEdit ? (
+          <div className="form-callout">
+            <span>Put new money into this holding? Use <strong>Invest more</strong> so the date{form.schemeCode ? ', units and NAV' : ''} are recorded correctly instead of editing the invested amount.</span>
+            <button
+              type="button"
+              className="form-label-action"
+              onClick={() => (form.schemeCode
+                ? navigate('/mutual-funds')
+                : navigate('/investments', { state: { contributeId: id } }))}
+            >
+              Invest more
+            </button>
+          </div>
+        ) : null}
 
         <div className="form-row">
           <div className="form-group">

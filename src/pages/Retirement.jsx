@@ -5,6 +5,7 @@ import { loadRetirementPlan, saveRetirementPlan } from '../utils/storage';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { PiggyBank, Target, TrendingUp, Wallet, Flag, CalendarClock, RotateCcw } from 'lucide-react';
 import './Retirement.css';
+import { CHART_GRID, CHART_TICK_STYLE } from '../utils/chartTheme';
 
 const DEFAULT_PLAN = {
   currentAge: 30,
@@ -29,7 +30,7 @@ function sipFactor(monthlyRate, months) {
 const num = (value) => (value === '' || value === null || value === undefined ? NaN : Number(value));
 
 export default function Retirement() {
-  const { investments, cash, recurringEntries } = useApp();
+  const { investments, cash, recurringEntries, themePrimary } = useApp();
 
   // Smart prefills from the user's real data — used only when a field is left blank.
   const portfolioValue = useMemo(
@@ -285,12 +286,12 @@ export default function Retirement() {
                           <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="age" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                      <CartesianGrid stroke={CHART_GRID} strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="age" tickLine={false} axisLine={false} tick={CHART_TICK_STYLE} />
                       <YAxis
                         tickLine={false}
                         axisLine={false}
-                        tick={{ fill: '#64748b', fontSize: 12 }}
+                        tick={CHART_TICK_STYLE}
                         tickFormatter={(value) => formatCompactCurrency(value)}
                         width={52}
                       />
@@ -299,7 +300,7 @@ export default function Retirement() {
                         labelFormatter={(label) => `Age ${label}`}
                         contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }}
                       />
-                      <ReferenceLine y={Math.round(result.requiredCorpus)} stroke="#6366f1" strokeDasharray="5 5" />
+                      <ReferenceLine y={Math.round(result.requiredCorpus)} stroke={themePrimary} strokeDasharray="5 5" />
                       <Area type="monotone" dataKey="projected" stroke="#16a34a" strokeWidth={3} fill="url(#retFill)" dot={false} />
                     </AreaChart>
                   </ResponsiveContainer>

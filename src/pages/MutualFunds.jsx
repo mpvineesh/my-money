@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, RefreshCw, Pencil, Trash2, Save, X, TrendingUp, TrendingDown, CirclePlus } from 'lucide-react';
 import { useApp } from '../context/useApp';
-import { formatCurrency, calculateReturns, DEFAULT_FAMILY_MEMBER } from '../utils/constants';
+import { formatCurrency, formatCompactCurrency, calculateReturns, DEFAULT_FAMILY_MEMBER } from '../utils/constants';
 import { searchSchemes, fetchLatestNav } from '../utils/navService';
 import './MutualFunds.css';
 import { getLocalDateValue } from '../utils/dateMath';
+import { findDuplicateHolding, mergeIntoHolding } from '../utils/holdings';
 
 const EMPTY = { id: '', name: '', schemeCode: '', schemeName: '', units: '', investedAmount: '', sipAmount: '' };
 
@@ -15,7 +16,7 @@ function todayIso() {
 
 export default function MutualFunds() {
   const navigate = useNavigate();
-  const { visibleInvestments, ownerName, addInvestment, updateInvestment, deleteInvestment, refreshNavPrices, addLumpsumToInvestment } = useApp();
+  const { investments, visibleInvestments, ownerName, addInvestment, updateInvestment, deleteInvestment, refreshNavPrices, addLumpsumToInvestment } = useApp();
 
   const funds = useMemo(
     () => visibleInvestments
@@ -96,6 +97,12 @@ export default function MutualFunds() {
     if (editing.id) {
       updateInvestment(editing.id, payload);
     } else {
+      const existing = findDuplicateHolding(investments, { ...payload, memberId: DEFAULT_FAMILY_MEMBER.id });
+      if (existing && window.confirm(`You already hold ${existing.name}. Add these units and the invested amount to that holding instead of creating a second one?`)) {
+        updateInvestment(existing.id, { ...mergeIntoHolding(existing, payload), snapshotDate: todayIso() });
+        setEditing(null);
+        return;
+      }
       addInvestment({
         ...payload,
         memberId: DEFAULT_FAMILY_MEMBER.id,
@@ -152,15 +159,15 @@ export default function MutualFunds() {
       <section className="mf-summary">
         <div className="mf-summary-main">
           <span className="mf-summary-label">Current value</span>
-          <strong className="mf-summary-value">{formatCurrency(totals.current)}</strong>
+          <strong className="mf-summary-value">{formatCompactCurrency(totals.current)}</strong>
           <span className={`mf-summary-gain ${totals.gain >= 0 ? 'pos' : 'neg'}`}>
             {totals.gain >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-            {totals.gain >= 0 ? '+' : ''}{formatCurrency(totals.gain)} ({calculateReturns(totals.invested, totals.current)}%)
+            {totals.gain >= 0 ? '+' : ''}{formatCompactCurrency(totals.gain)} ({calculateReturns(totals.invested, totals.current)}%)
           </span>
         </div>
         <div className="mf-summary-side">
-          <div><span>Invested</span><strong>{formatCurrency(totals.invested)}</strong></div>
-          {totals.sip > 0 ? <div><span>Monthly SIP</span><strong>{formatCurrency(totals.sip)}</strong></div> : null}
+          <div><span>Invested</span><strong>{formatCompactCurrency(totals.invested)}</strong></div>
+          {totals.sip > 0 ? <div><span>Monthly SIP</span><strong>{formatCompactCurrency(totals.sip)}</strong></div> : null}
         </div>
       </section>
       {navMsg ? <p className="mf-navmsg">{navMsg}</p> : null}

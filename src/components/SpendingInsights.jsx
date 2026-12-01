@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, TrendingUp, TrendingDown, Repeat, Sparkles, Zap, ArrowRight } from 'lucide-react';
+import { TrendingUp, TrendingDown, Repeat, Zap, ArrowRight } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import { formatCurrency, formatDate } from '../utils/constants';
 import { detectSubscriptions, monthlyComparison, largeTransactions } from '../utils/insights';
-import './Insights.css';
+import '../pages/Insights.css';
 
 function monthLabel(periodKey) {
   if (!periodKey) return '';
@@ -12,37 +12,23 @@ function monthLabel(periodKey) {
   return new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
 }
 
-export default function Insights() {
+// Spending signals for one month: change vs the previous month, untracked
+// subscriptions, and unusually large expenses. Renders nothing without signals.
+export default function SpendingInsights({ periodKey }) {
   const navigate = useNavigate();
   const { expenses, recurringEntries, expenseCategories } = useApp();
 
-  const trend = useMemo(() => monthlyComparison(expenses, expenseCategories), [expenses, expenseCategories]);
+  const trend = useMemo(() => monthlyComparison(expenses, expenseCategories, periodKey), [expenses, expenseCategories, periodKey]);
   const subscriptions = useMemo(() => detectSubscriptions(expenses, recurringEntries), [expenses, recurringEntries]);
-  const largeTxns = useMemo(() => largeTransactions(expenses), [expenses]);
-
+  const largeTxns = useMemo(() => largeTransactions(expenses, 4, periodKey), [expenses, periodKey]);
   const subsMonthly = subscriptions.reduce((sum, s) => sum + s.typicalAmount, 0);
-  const hasData = (expenses || []).length > 0;
+  const hasTrend = trend.currentTotal > 0 || trend.previousTotal > 0;
+
+  if (!hasTrend && !subscriptions.length && !largeTxns.length) return null;
 
   return (
-    <div className="insights-page">
-      <header className="insights-header">
-        <button type="button" className="insights-back" onClick={() => navigate(-1)}>
-          <ArrowLeft size={20} />
-        </button>
-        <div>
-          <p className="insights-label">Spending</p>
-          <h1 className="insights-title">Insights</h1>
-        </div>
-      </header>
-
-      {!hasData ? (
-        <div className="insights-empty">
-          <Sparkles size={26} />
-          <p>Add some expenses and insights will appear here automatically.</p>
-        </div>
-      ) : null}
-
-      {trend.current ? (
+    <div className="insights-embedded">
+      {hasTrend ? (
         <section className="insights-card">
           <div className="insights-card-head">
             <span className="insights-card-icon"><TrendingUp size={18} /></span>
@@ -106,7 +92,7 @@ export default function Insights() {
         <section className="insights-card">
           <div className="insights-card-head">
             <span className="insights-card-icon"><Zap size={18} /></span>
-            <h2>Large transactions this month</h2>
+            <h2>Large transactions</h2>
           </div>
           <div className="insights-list">
             {largeTxns.map((txn, index) => (
@@ -122,12 +108,6 @@ export default function Insights() {
         </section>
       ) : null}
 
-      {hasData && trend.current && !subscriptions.length && !largeTxns.length && !trend.topMovers.length ? (
-        <div className="insights-empty">
-          <Sparkles size={26} />
-          <p>Nothing unusual right now — your spending looks steady.</p>
-        </div>
-      ) : null}
     </div>
   );
 }

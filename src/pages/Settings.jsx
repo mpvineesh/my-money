@@ -36,13 +36,8 @@ const EXPENSE_COLUMNS = [
 const DASHBOARD_TOGGLES = [
   {
     key: 'netWorth',
-    title: 'Net Worth Snapshot',
-    description: 'Show or hide the balance-sheet cards and trend chart at the top of the dashboard.',
-  },
-  {
-    key: 'portfolioStats',
-    title: 'Portfolio Stats',
-    description: 'Show or hide the summary cards for portfolio value, returns, cash reserve, and loan exposure.',
+    title: 'Net Worth',
+    description: 'Show or hide the net worth summary (portfolio, liquid assets, loans) and its trend chart.',
   },
   {
     key: 'assetAllocation',
@@ -53,11 +48,6 @@ const DASHBOARD_TOGGLES = [
     key: 'goalProgress',
     title: 'Goal Progress',
     description: 'Show or hide the goals progress section.',
-  },
-  {
-    key: 'topInvestments',
-    title: 'Top Investments',
-    description: 'Show or hide the top investments section.',
   },
 ];
 

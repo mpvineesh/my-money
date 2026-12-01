@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, BellRing, Briefcase, CalendarRange, Repeat, Target, Wallet } from 'lucide-react';
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import NativePickerField from '../components/NativePickerField';
+import SpendingInsights from '../components/SpendingInsights';
 import { useApp } from '../context/useApp';
 import { buildMonthlyInvestmentAdditions } from '../utils/investmentTransactions';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../utils/constants';
 import './MonthlyReview.css';
 import { getLocalDateValue } from '../utils/dateMath';
+import { CHART_CURSOR, CHART_GRID, CHART_TICK_STYLE } from '../utils/chartTheme';
 
 
 function formatMonthShort(periodKey) {
@@ -119,7 +121,23 @@ export default function MonthlyReview() {
     recurringEntries,
     reminders,
     themePrimary,
+    recordRecurringEntryNow,
   } = useApp();
+  const [recordingId, setRecordingId] = useState('');
+  const [dueMessage, setDueMessage] = useState('');
+
+  async function recordDue(entry) {
+    setRecordingId(entry.id);
+    setDueMessage('');
+    try {
+      await recordRecurringEntryNow(entry.id, entry.nextDueDate);
+      setDueMessage(`Recorded ${entry.title}.`);
+    } catch (error) {
+      setDueMessage(error.message || `Could not record ${entry.title}.`);
+    } finally {
+      setRecordingId('');
+    }
+  }
   const [periodKey, setPeriodKey] = useState(getCurrentMonthValue);
   const [trendDuration, setTrendDuration] = useState('6m');
 
@@ -220,13 +238,13 @@ export default function MonthlyReview() {
         <article className="monthly-review-stat highlight">
           <Wallet size={20} />
           <span>Spent</span>
-          <strong>{formatCurrency(review.totalSpent)}</strong>
+          <strong>{formatCompactCurrency(review.totalSpent)}</strong>
           <p>{review.monthlyExpenses.length} expense{review.monthlyExpenses.length === 1 ? '' : 's'}</p>
         </article>
         <article className="monthly-review-stat">
           <Briefcase size={20} />
           <span>Invested</span>
-          <strong>{formatCurrency(review.investedThisMonth)}</strong>
+          <strong>{formatCompactCurrency(review.investedThisMonth)}</strong>
           <p>{review.investmentAdditions.length ? `Added to ${review.investmentAdditions.length} holding${review.investmentAdditions.length === 1 ? '' : 's'}` : 'No new money this month'}</p>
         </article>
         <article className={`monthly-review-stat ${review.overBudgetItems.length ? 'danger' : ''}`}>
@@ -239,7 +257,7 @@ export default function MonthlyReview() {
           <Target size={20} />
           <span>Goal coverage</span>
           <strong>{goalProgress}%</strong>
-          <p>{formatCurrency(review.totalGoalCurrent)} of {formatCurrency(review.totalGoalTarget)}</p>
+          <p>{formatCompactCurrency(review.totalGoalCurrent)} of {formatCompactCurrency(review.totalGoalTarget)}</p>
         </article>
       </section>
 
@@ -256,13 +274,13 @@ export default function MonthlyReview() {
           <div className="monthly-review-trend-chart">
             <ResponsiveContainer width="100%" height={240}>
               <ComposedChart data={review.investmentTrend} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                <CartesianGrid stroke={CHART_GRID} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={CHART_TICK_STYLE} />
                 <YAxis
                   yAxisId="monthly"
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#64748b', fontSize: 12 }}
+                  tick={CHART_TICK_STYLE}
                   tickFormatter={(value) => formatCompactCurrency(value)}
                   width={52}
                 />
@@ -271,12 +289,12 @@ export default function MonthlyReview() {
                   orientation="right"
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#64748b', fontSize: 12 }}
+                  tick={CHART_TICK_STYLE}
                   tickFormatter={(value) => formatCompactCurrency(value)}
                   width={52}
                 />
-                <Tooltip content={<TrendTooltip />} cursor={{ fill: 'rgba(15, 118, 110, 0.06)' }} />
-                <Bar yAxisId="monthly" dataKey="invested" fill="#0f766e" radius={[6, 6, 0, 0]} maxBarSize={36} name="Monthly additions" />
+                <Tooltip content={<TrendTooltip />} cursor={{ fill: CHART_CURSOR }} />
+                <Bar yAxisId="monthly" dataKey="invested" fill={themePrimary} radius={[6, 6, 0, 0]} maxBarSize={36} name="Monthly additions" />
                 <Line yAxisId="cumulative" type="monotone" dataKey="cumulative" stroke={themePrimary} strokeWidth={2} dot={false} name="Total invested" />
               </ComposedChart>
             </ResponsiveContainer>
@@ -326,16 +344,45 @@ export default function MonthlyReview() {
             <h2>Due queue</h2>
             <Link to="/recurring">Open recurring</Link>
           </div>
-          <div className="monthly-review-due">
-            <Repeat size={18} />
-            <span>{review.dueRecurring.length} recurring due or upcoming</span>
-          </div>
-          <div className="monthly-review-due">
-            <BellRing size={18} />
-            <span>{review.dueReminders.length} reminders due or upcoming</span>
-          </div>
+          {review.dueRecurring.length || review.dueReminders.length ? (
+            <>
+              {[...review.dueRecurring]
+                .sort((left, right) => left.nextDueDate.localeCompare(right.nextDueDate))
+                .slice(0, 6)
+                .map((entry) => (
+                  <div key={entry.id} className="monthly-review-due-row">
+                    <Repeat size={16} />
+                    <div className="monthly-review-due-info">
+                      <span>{entry.title}</span>
+                      <small>{formatDate(entry.nextDueDate)} · {formatCurrency(entry.amount)}{entry.autoCreate ? ' · auto' : ''}</small>
+                    </div>
+                    <button type="button" disabled={Boolean(recordingId)} onClick={() => recordDue(entry)}>
+                      {recordingId === entry.id ? '…' : 'Record'}
+                    </button>
+                  </div>
+                ))}
+              {review.dueRecurring.length > 6 ? (
+                <Link to="/recurring" className="monthly-review-due-more">+{review.dueRecurring.length - 6} more in Recurring</Link>
+              ) : null}
+              {review.dueReminders.slice(0, 3).map((reminder) => (
+                <div key={reminder.id} className="monthly-review-due-row">
+                  <BellRing size={16} />
+                  <div className="monthly-review-due-info">
+                    <span>{reminder.title}</span>
+                    <small>{formatDate(reminder.nextDueDate)}{reminder.amount ? ` · ${formatCurrency(reminder.amount)}` : ''}</small>
+                  </div>
+                  <Link to="/reminders">Open</Link>
+                </div>
+              ))}
+              {dueMessage ? <p className="monthly-review-due-msg" role="status">{dueMessage}</p> : null}
+            </>
+          ) : (
+            <p className="monthly-review-empty">Nothing due in the next 7 days.</p>
+          )}
         </article>
       </section>
+
+      <SpendingInsights periodKey={periodKey} />
 
       <section className="monthly-review-panel monthly-review-additions">
         <div className="monthly-review-panel-head">

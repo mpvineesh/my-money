@@ -1,7 +1,7 @@
 import ChartDurationFilter from '../components/ChartDurationFilter';
 import { buildNetWorthSeries } from '../utils/netWorthHistory';
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/useApp';
 import { DEFAULT_FAMILY_MEMBER, INVESTMENT_TYPES, getTypeInfo, formatCurrency, formatCompactCurrency, calculateReturns } from '../utils/constants';
 import InvestmentCard from '../components/InvestmentCard';
@@ -9,6 +9,7 @@ import { Briefcase, CalendarRange, CandlestickChart, ChevronRight, Layers, Recei
 import { Area, ComposedChart, LineChart, Line, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import './Investments.css';
 import { getLocalDateValue } from '../utils/dateMath';
+import { CHART_GRID, CHART_MUTED, CHART_TICK_STYLE } from '../utils/chartTheme';
 
 function buildMemberOptions(familyMembers, investments, ownerName = DEFAULT_FAMILY_MEMBER.name) {
   const options = new Map([[DEFAULT_FAMILY_MEMBER.id, { id: DEFAULT_FAMILY_MEMBER.id, name: ownerName }]]);
@@ -151,9 +152,12 @@ export default function Investments() {
   const [progressRange, setProgressRange] = useState('month');
   const [progressDuration, setProgressDuration] = useState('6m');
   const [growthRateInput, setGrowthRateInput] = useState(String(DEFAULT_GROWTH_RATE));
-  const [contributionTarget, setContributionTarget] = useState(null);
+  const location = useLocation();
+  const [contributionTarget, setContributionTarget] = useState(
+    () => investments.find((investment) => investment.id === location.state?.contributeId) || null,
+  );
   const [contributionAmount, setContributionAmount] = useState('');
-  const [contributionDate, setContributionDate] = useState('');
+  const [contributionDate, setContributionDate] = useState(() => getLocalDateValue());
 
   function openContribution(investment) {
     setContributionTarget(investment);
@@ -164,6 +168,11 @@ export default function Investments() {
   function closeContribution() {
     setContributionTarget(null);
   }
+
+  // Opened from the edit form's "Invest more" link: drop the one-shot state so a refresh doesn't reopen it.
+  useEffect(() => {
+    if (location.state?.contributeId) navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
 
   function submitContribution(event) {
     event.preventDefault();
@@ -397,17 +406,17 @@ export default function Investments() {
           <div className="inv-progress-chart">
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={progressSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                <CartesianGrid stroke={CHART_GRID} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={CHART_TICK_STYLE} />
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#64748b', fontSize: 12 }}
+                  tick={CHART_TICK_STYLE}
                   tickFormatter={(value) => formatCompactCurrency(value)}
                   width={52}
                 />
                 <Tooltip content={<ProgressTooltip />} />
-                <Line type="monotone" dataKey="investedAmount" stroke="#94a3b8" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="investedAmount" stroke={CHART_MUTED} strokeWidth={2} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="currentValue" stroke={themePrimary} strokeWidth={3} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
@@ -465,22 +474,22 @@ export default function Investments() {
               <ComposedChart data={projectionSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="invProjectionFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0f766e" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#0f766e" stopOpacity={0} />
+                    <stop offset="5%" stopColor={themePrimary} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={themePrimary} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                <CartesianGrid stroke={CHART_GRID} strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={CHART_TICK_STYLE} />
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#64748b', fontSize: 12 }}
+                  tick={CHART_TICK_STYLE}
                   tickFormatter={(value) => formatCompactCurrency(value)}
                   width={52}
                 />
                 <Tooltip content={<ProjectionTooltip />} />
-                <Line type="monotone" dataKey="baseline" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 4" dot={false} name="Current value" />
-                <Area type="monotone" dataKey="projected" stroke="#0f766e" strokeWidth={3} fill="url(#invProjectionFill)" dot={{ r: 3 }} name="Projected" />
+                <Line type="monotone" dataKey="baseline" stroke={CHART_MUTED} strokeWidth={2} strokeDasharray="4 4" dot={false} name="Current value" />
+                <Area type="monotone" dataKey="projected" stroke={themePrimary} strokeWidth={3} fill="url(#invProjectionFill)" dot={{ r: 3 }} name="Projected" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>

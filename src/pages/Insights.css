@@ -90,3 +90,15 @@
   padding: 48px 16px; display: grid; gap: 10px; justify-items: center;
 }
 .insights-empty p { margin: 0; max-width: 36ch; }
+
+/* Embedded in Monthly Review */
+.insights-embedded {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.insights-embedded .insights-card {
+  margin: 0;
+}

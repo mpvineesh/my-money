@@ -271,3 +271,66 @@
 }
 
 .monthly-review-trend .monthly-review-panel-head { flex-wrap: wrap; gap: 12px; }
+
+.monthly-review-due-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--surface-2);
+}
+
+.monthly-review-due-row > svg {
+  color: var(--brand-600);
+  flex-shrink: 0;
+}
+
+.monthly-review-due-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.monthly-review-due-info span {
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.monthly-review-due-info small {
+  font-size: 0.75rem;
+  color: var(--text-soft);
+}
+
+.monthly-review-due-row button,
+.monthly-review-due-row a {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--brand-200);
+  background: var(--brand-50);
+  color: var(--brand-700);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.monthly-review-due-row button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.monthly-review-due-more {
+  display: block;
+  padding-top: 8px;
+  font-size: 0.8rem;
+}
+
+.monthly-review-due-msg {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-soft);
+}

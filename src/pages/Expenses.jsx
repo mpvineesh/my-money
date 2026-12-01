@@ -356,8 +356,8 @@ export default function Expenses() {
           <h1 className="expense-home-title">Expenses</h1>
         </div>
         <div className="expense-home-actions">
-          <Link to="/insights" className="expense-home-link">
-            Insights
+          <Link to="/monthly-review" className="expense-home-link">
+            Monthly review
           </Link>
           <Link to="/expenses/list" className="expense-home-link">
             View All Expenses
@@ -562,6 +562,8 @@ export default function Expenses() {
               </span>
             </article>
 
+            {projectBreakdown.length ? (
+              <>
             <article className="expense-stat-card">
               <span className="expense-stat-label">Tracked projects</span>
               <strong className="expense-stat-value">{projectBreakdown.length}</strong>
@@ -577,10 +579,12 @@ export default function Expenses() {
                 {topProject ? `${formatCurrency(topProject.amount)} across ${topProject.count} expense${topProject.count === 1 ? '' : 's'}` : 'No project-tagged expenses yet'}
               </span>
             </article>
+              </>
+            ) : null}
           </section>
 
           <details className="form-details">
-            <summary>Explore category and project analysis</summary>
+            <summary>{projectBreakdown.length ? 'Explore category and project analysis' : 'Explore category analysis'}</summary>
           <section className="expense-panel expense-allocation-panel">
             <div className="expense-panel-header">
               <div>

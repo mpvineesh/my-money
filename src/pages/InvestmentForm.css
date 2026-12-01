@@ -607,3 +607,21 @@ input[type='datetime-local'].form-input {
 .nav-mini-btn.primary { background: var(--brand-500); border-color: var(--brand-500); color: #fff; }
 .nav-mini-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .nav-hint { margin: 8px 0 0; color: var(--text-faint); font-size: 0.8rem; }
+
+.form-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.form-callout .form-label-action {
+  flex-shrink: 0;
+}

@@ -4,8 +4,11 @@
 // Expenses: always the earlier of the two (paid early counts today, a missed one
 // keeps its scheduled date).
 // Units are always bought at the NAV of the day the money actually goes in: today.
-export function resolveRecurringRecordDates(kind, scheduledDate, today) {
+// Auto-recorded occurrences (bank auto-debits) went in on the scheduled date, so
+// they always use it, even when the app is opened a few days later.
+export function resolveRecurringRecordDates(kind, scheduledDate, today, { auto = false } = {}) {
   const isEarly = scheduledDate > today;
+  if (auto && !isEarly) return { recordDate: scheduledDate, paidEarlyDate: '', navLookupDate: scheduledDate };
   let recordDate;
   if (kind === 'investment') recordDate = isEarly ? scheduledDate : today;
   else recordDate = isEarly ? today : scheduledDate;

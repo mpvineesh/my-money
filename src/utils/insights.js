@@ -1,5 +1,5 @@
 // Rule-based spending insights computed entirely from in-memory data (zero reads).
-import { getExpenseCategoryInfo } from './constants';
+import { getExpenseCategoryInfo } from './constants.js';
 
 export function expensePeriodKey(expense) {
   const raw = expense?.date || expense?.dateTime || '';
@@ -48,10 +48,18 @@ export function detectSubscriptions(expenses, recurringEntries = []) {
 }
 
 // This month vs last month total + the categories that grew the most.
-export function monthlyComparison(expenses, categories = []) {
+function previousMonthKey(periodKey) {
+  const [year, month] = periodKey.split('-').map(Number);
+  const date = new Date(year, month - 2, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// `period` (YYYY-MM) compares that month with the one before; without it, the two
+// latest months that have expenses are compared.
+export function monthlyComparison(expenses, categories = [], period = '') {
   const periods = [...new Set((expenses || []).map(expensePeriodKey).filter(Boolean))].sort();
-  const current = periods[periods.length - 1] || '';
-  const previous = periods[periods.length - 2] || '';
+  const current = period || periods[periods.length - 1] || '';
+  const previous = period ? previousMonthKey(period) : (periods[periods.length - 2] || '');
 
   const sumFor = (period) => (expenses || [])
     .filter((e) => expensePeriodKey(e) === period)
@@ -95,13 +103,13 @@ export function monthlyComparison(expenses, categories = []) {
 }
 
 // Unusually large expenses this month (≥ 3× the typical expense, and at least ₹1,000).
-export function largeTransactions(expenses, limit = 4) {
+export function largeTransactions(expenses, limit = 4, period = '') {
   const amounts = (expenses || []).map((e) => Number(e.amount) || 0).filter((a) => a > 0);
   if (amounts.length < 5) return [];
   const med = median(amounts);
   const threshold = Math.max(med * 3, 1000);
   const periods = [...new Set((expenses || []).map(expensePeriodKey).filter(Boolean))].sort();
-  const current = periods[periods.length - 1] || '';
+  const current = period || periods[periods.length - 1] || '';
 
   return (expenses || [])
     .filter((e) => expensePeriodKey(e) === current && (Number(e.amount) || 0) >= threshold)

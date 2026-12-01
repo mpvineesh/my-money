@@ -74,7 +74,7 @@ import { BACKUP_VERSION, BACKUP_COLLECTIONS } from '../utils/backup';
 import { recurringInvestmentChanges, resolveRecurringRecordDates } from '../utils/recurringInvestment';
 import { mergeHistorySnapshot } from '../utils/investmentHistory';
 import { addMonthsToDateValue, getLocalDateValue } from '../utils/dateMath';
-import { fetchLatestNav, fetchNavOnDate } from '../utils/navService';
+import { fetchLatestNav, fetchNavOnDate, warmNavServer } from '../utils/navService';
 import { useAuth } from './useAuth';
 import { db } from '../firebase';
 import { collection, doc, onSnapshot, orderBy, query, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction } from 'firebase/firestore';
@@ -897,6 +897,8 @@ export function AppProvider({ children }) {
   const isReadOnly = household?.mode === 'member';
   const readOnlyRef = useRef(false);
   useEffect(() => { readOnlyRef.current = isReadOnly; }, [isReadOnly]);
+  // Wake the NAV server early so SIP recording and NAV refresh don't hit a cold start.
+  useEffect(() => { if (user) warmNavServer(); }, [user]);
 
   const [investments, setInvestments] = useState(() => loadPersistedInvestments().map((investment) => normalizeInvestment(investment)));
   const [swingTrades, setSwingTrades] = useState(() => loadSwingTrades().map((trade) => normalizeSwingTrade(trade)));
@@ -1969,17 +1971,30 @@ export function AppProvider({ children }) {
     const linked = investments.filter((inv) => inv.schemeCode && Number(inv.units) > 0);
     if (!linked.length) return { ok: true, updated: 0, message: 'No funds are linked to a scheme yet.' };
     const today = getTodayDateValue();
+    // One request per scheme (several holdings can share one), a few at a time.
+    const navBySchemePromise = new Map();
+    const getNav = (schemeCode) => {
+      if (!navBySchemePromise.has(schemeCode)) navBySchemePromise.set(schemeCode, fetchLatestNav(schemeCode));
+      return navBySchemePromise.get(schemeCode);
+    };
     let updated = 0;
-    for (const inv of linked) {
-      try {
-        const { nav, date } = await fetchLatestNav(inv.schemeCode);
-        const newValue = Math.round(Number(inv.units) * nav);
-        updateInvestment(inv.id, { ...inv, currentValue: newValue, snapshotDate: today, navValue: nav, navDate: date });
-        updated += 1;
-      } catch {
-        // skip funds whose NAV could not be fetched
+    const queue = [...linked];
+    const worker = async () => {
+      while (queue.length) {
+        const inv = queue.shift();
+        try {
+          const { nav, date } = await getNav(inv.schemeCode);
+          const newValue = Math.round(Number(inv.units) * nav);
+          updated += 1;
+          // Nothing new published since the last refresh: skip the write and its history entry.
+          if (inv.navDate === date && Number(inv.currentValue) === newValue) continue;
+          updateInvestment(inv.id, { ...inv, currentValue: newValue, snapshotDate: today, navValue: nav, navDate: date });
+        } catch {
+          // skip funds whose NAV could not be fetched
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, linked.length) }, worker));
     return { ok: true, updated, total: linked.length };
   }, [investments, updateInvestment]);
 
@@ -2037,14 +2052,14 @@ export function AppProvider({ children }) {
     return { ok: true };
   }, [investments, updateInvestment]);
 
-  const recordRecurringEntryNow = useCallback(async (id, recordedDate = getTodayDateValue()) => {
+  const recordRecurringEntryNow = useCallback(async (id, recordedDate = getTodayDateValue(), { auto = false } = {}) => {
     if (readOnlyRef.current) return null;
     const entry = recurringEntries.find((item) => item.id === id);
     if (!entry) return null;
 
     const today = getTodayDateValue();
     const scheduledDate = normalizeHistoryDate(recordedDate, today);
-    const { recordDate: nextRecordedDate, paidEarlyDate, navLookupDate } = resolveRecurringRecordDates(entry.kind, scheduledDate, today);
+    const { recordDate: nextRecordedDate, paidEarlyDate, navLookupDate } = resolveRecurringRecordDates(entry.kind, scheduledDate, today, { auto });
     if (user) {
       // Read and advance the persisted occurrence in the same transaction as its
       // financial record. A second tab/retry sees the advanced date and is a no-op.
@@ -2161,7 +2176,7 @@ export function AppProvider({ children }) {
         const occurrenceKey = `${entry.id}:${entry.nextDueDate}`;
         if (autoRecordedRef.current.has(occurrenceKey)) return;
         autoRecordedRef.current.add(occurrenceKey);
-        recordRecurringEntryNow(entry.id, entry.nextDueDate).catch(() => {
+        recordRecurringEntryNow(entry.id, entry.nextDueDate, { auto: true }).catch(() => {
           setRecurringError(`Could not automatically record ${entry.title}. Open Recurring to retry.`);
         });
       });

@@ -752,6 +752,8 @@ async function handleNavRequest(path, response, next) {
   }
 }
 
+app.get('/api/health', (request, response) => response.json({ ok: true }));
+
 app.get('/api/nav/schemes', (request, response, next) => handleNavRequest('schemes', response, next));
 app.get('/api/nav/:schemeCode/latest', (request, response, next) => handleNavRequest(`${request.params.schemeCode}/latest`, response, next));
 app.get('/api/nav/:schemeCode', (request, response, next) => handleNavRequest(request.params.schemeCode, response, next));

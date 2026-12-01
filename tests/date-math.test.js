@@ -38,3 +38,25 @@ test('recurring investments: early counts on schedule, late counts on recorded d
   assert.equal(resolveRecurringRecordDates('expense', '2026-12-05', '2026-12-01').recordDate, '2026-12-01');
   assert.equal(resolveRecurringRecordDates('expense', '2026-11-05', '2026-12-01').recordDate, '2026-11-05');
 });
+
+test('auto-recorded SIPs count on their scheduled date even when opened later', async () => {
+  const { resolveRecurringRecordDates } = await import('../src/utils/recurringInvestment.js');
+  assert.deepEqual(resolveRecurringRecordDates('investment', '2027-01-01', '2027-01-04', { auto: true }), {
+    recordDate: '2027-01-01', paidEarlyDate: '', navLookupDate: '2027-01-01',
+  });
+});
+
+test('spending comparison follows the selected month', async () => {
+  const { monthlyComparison } = await import('../src/utils/insights.js');
+  const expenses = [
+    { amount: 100, date: '2026-10-05', category: 'food' },
+    { amount: 300, date: '2026-11-05', category: 'food' },
+    { amount: 50, date: '2026-12-02', category: 'food' },
+  ];
+  const nov = monthlyComparison(expenses, [], '2026-11');
+  assert.equal(nov.current, '2026-11');
+  assert.equal(nov.previous, '2026-10');
+  assert.equal(nov.currentTotal, 300);
+  assert.equal(nov.deltaPct, 200);
+  assert.equal(monthlyComparison(expenses).current, '2026-12');
+});

@@ -8,6 +8,33 @@ const LIST_TTL_MS = 24 * 60 * 60 * 1000; // the full scheme list changes rarely
 
 let listPromise = null;
 
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+// The NAV server sleeps when idle (free hosting) and its first reply can be slow or
+// fail. Retry a couple of times with a short back-off before giving up.
+async function fetchWithRetry(url, attempts = 3) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(url);
+      if (response.ok || (response.status >= 400 && response.status < 500)) return response;
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < attempts - 1) await sleep(2500 * (attempt + 1));
+  }
+  throw lastError || new Error('NAV request failed');
+}
+
+// Fire-and-forget request that wakes the NAV server so the first real lookup is fast.
+let warmed = false;
+export function warmNavServer() {
+  if (warmed) return;
+  warmed = true;
+  fetch(`${getAiServerUrl()}/api/health`).catch(() => {});
+}
+
 // The full scheme list is large, so fetch it at most once per day (memory + localStorage).
 export async function getSchemeList() {
   try {
@@ -16,7 +43,7 @@ export async function getSchemeList() {
   } catch { /* ignore bad cache */ }
 
   if (!listPromise) {
-    listPromise = fetch(`${BASE}/schemes`)
+    listPromise = fetchWithRetry(`${BASE}/schemes`)
       .then(async (response) => {
         if (!response.ok) throw new Error(`NAV scheme list request failed (HTTP ${response.status}).`);
         return response.json();
@@ -47,7 +74,7 @@ export async function searchSchemes(query, limit = 25) {
 // NAV on a specific date (nearest published NAV on/before isoDate, YYYY-MM-DD).
 // Used when recording a SIP so units are bought at that day's NAV. Returns { nav, date }.
 export async function fetchNavOnDate(schemeCode, isoDate) {
-  const r = await fetch(`${BASE}/${encodeURIComponent(schemeCode)}`);
+  const r = await fetchWithRetry(`${BASE}/${encodeURIComponent(schemeCode)}`);
   if (!r.ok) throw new Error(`NAV history fetch failed (HTTP ${r.status}).`);
   const data = await r.json();
   const rows = data?.data || []; // dd-mm-yyyy, latest first
@@ -70,7 +97,7 @@ export async function fetchNavOnDate(schemeCode, isoDate) {
 
 // Latest NAV for a scheme: { schemeCode, schemeName, nav, date }.
 export async function fetchLatestNav(schemeCode) {
-  const r = await fetch(`${BASE}/${encodeURIComponent(schemeCode)}/latest`);
+  const r = await fetchWithRetry(`${BASE}/${encodeURIComponent(schemeCode)}/latest`);
   if (!r.ok) throw new Error(`NAV fetch failed (HTTP ${r.status}).`);
   const data = await r.json();
   const latest = data?.data?.[0];

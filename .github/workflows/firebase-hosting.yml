@@ -14,9 +14,23 @@ jobs:
           node-version: '22'
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
+      - name: Test
+        run: npm test
       - name: Build
         run: npm run build
+      # Preferred: a service-account key in the FIREBASE_SERVICE_ACCOUNT secret (it
+      # doesn't expire). Falls back to the legacy FIREBASE_TOKEN if that is all there is.
       - name: Deploy to Firebase Hosting
         env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: npx firebase-tools@latest deploy --only hosting --project my-money-2c1e3
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json"
+            unset FIREBASE_TOKEN
+          elif [ -z "$FIREBASE_TOKEN" ]; then
+            echo "Add a FIREBASE_SERVICE_ACCOUNT (or FIREBASE_TOKEN) repository secret to deploy." >&2
+            exit 1
+          fi
+          npx firebase-tools@latest deploy --only hosting --project my-money-2c1e3 --non-interactive

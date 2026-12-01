@@ -3,14 +3,14 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/useApp';
 import { getTypeInfo, formatCurrency, formatCompactCurrency, calculateReturns } from '../utils/constants';
-import InvestmentCard from '../components/InvestmentCard';
 import GoalCard from '../components/GoalCard';
 import MotivationBanner from '../components/MotivationBanner';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, LineChart, Line, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { TrendingUp, TrendingDown, Wallet, Target, ChevronRight, Landmark, CalendarRange, BellRing, Repeat, AlertTriangle } from 'lucide-react';
+import { Wallet, Target, ChevronRight, CalendarRange, BellRing, Repeat, AlertTriangle } from 'lucide-react';
 import { buildNetWorthSeries, getCurrentMonthValue, getDaysUntil, getExpensePeriodKey } from '../utils/netWorthHistory';
 import { sumGoalSavings } from '../utils/finance';
 import './Dashboard.css';
+import { CHART_GRID, CHART_SECONDARY, CHART_TICK_STYLE } from '../utils/chartTheme';
 
 function ChartTooltip({ active, payload }) {
   if (active && payload && payload.length) {
@@ -109,10 +109,6 @@ export default function Dashboard() {
       goalCoverage,
     };
   }, [cash, goals, loans, visibleInvestments]);
-
-  const topInvestments = useMemo(() => {
-    return [...visibleInvestments].sort((a, b) => (Number(b.currentValue) || 0) - (Number(a.currentValue) || 0)).slice(0, 3);
-  }, [visibleInvestments]);
 
   const topGoals = useMemo(() => {
     return [...goals].slice(0, 2);
@@ -330,8 +326,16 @@ export default function Dashboard() {
                 </strong>
               </article>
               <article className="dash-hero-chip">
+                <span>Portfolio</span>
+                <strong>{formatCompactCurrency(stats.totalCurrent)}</strong>
+                <small className={isPositive ? 'dash-hero-up' : 'dash-hero-down'}>
+                  {isPositive ? '+' : ''}{formatCompactCurrency(stats.totalGain)} ({isPositive ? '+' : ''}{stats.overallReturn}%)
+                </small>
+              </article>
+              <article className="dash-hero-chip">
                 <span>Liquid assets</span>
                 <strong>{formatCompactCurrency(stats.liquidAssets)}</strong>
+                {cash ? <small>Incl. cash {formatCompactCurrency(cash)}</small> : null}
               </article>
               <article className="dash-hero-chip">
                 <span>Loan liability</span>
@@ -375,11 +379,11 @@ export default function Dashboard() {
               <div className="dash-networth-chart">
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={netWorthSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
-                    <YAxis tickLine={false} axisLine={false} tick={{ fill: '#64748b', fontSize: 12 }} tickFormatter={(value) => formatCompactCurrency(value)} width={52} />
+                    <CartesianGrid stroke={CHART_GRID} strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={CHART_TICK_STYLE} />
+                    <YAxis tickLine={false} axisLine={false} tick={CHART_TICK_STYLE} tickFormatter={(value) => formatCompactCurrency(value)} width={52} />
                     <Tooltip content={<NetWorthTooltip />} />
-                    <Line type="monotone" dataKey="portfolioValue" stroke="#14b8a6" strokeWidth={2.5} dot={{ r: 3 }} name="Portfolio" />
+                    <Line type="monotone" dataKey="portfolioValue" stroke={CHART_SECONDARY} strokeWidth={2.5} dot={{ r: 3 }} name="Portfolio" />
                     <Line type="monotone" dataKey="netWorth" stroke={themePrimary} strokeWidth={3} dot={{ r: 3 }} name="Net worth" />
                   </LineChart>
                 </ResponsiveContainer>
@@ -394,34 +398,6 @@ export default function Dashboard() {
         </>
       ) : null}
 
-      {dashboardSections.portfolioStats ? (
-      <div className="dash-stats-grid">
-        <div className="stat-card stat-card-primary">
-          <div className="stat-card-icon">
-            <Wallet size={20} />
-          </div>
-          <span className="stat-label">Portfolio value</span>
-          <span className="stat-value">{formatCompactCurrency(stats.totalCurrent)}</span>
-          <span className="stat-sub">Invested: {formatCompactCurrency(stats.totalInvested)}</span>
-        </div>
-        <div className={`stat-card ${isPositive ? 'stat-card-success' : 'stat-card-danger'}`}>
-          <div className="stat-card-icon">
-            {isPositive ? <TrendingUp size={20} /> : <TrendingDown size={20} />}
-          </div>
-          <span className="stat-label">Portfolio returns</span>
-          <span className="stat-value">{isPositive ? '+' : ''}{formatCompactCurrency(stats.totalGain)}</span>
-          <span className="stat-sub">{isPositive ? '+' : ''}{stats.overallReturn}% overall</span>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-icon dash-neutral-icon">
-            <Landmark size={20} />
-          </div>
-          <span className="stat-label">Cash reserve</span>
-          <span className="stat-value">{formatCompactCurrency(cash)}</span>
-          <span className="stat-sub">Liquid cash available</span>
-        </div>
-      </div>
-      ) : null}
 
       {!dashboardSections.netWorth ? assetAllocationSection : null}
 
@@ -457,21 +433,6 @@ export default function Dashboard() {
         </section>
       )}
 
-      {dashboardSections.topInvestments && visibleInvestments.length > 0 && (
-        <section className="dash-section">
-          <div className="dash-section-header">
-            <h2 className="dash-section-title">Top Investments</h2>
-            <button className="dash-see-all" onClick={() => navigate('/investments')}>
-              See all <ChevronRight size={14} />
-            </button>
-          </div>
-          <div className="dash-cards-list">
-            {topInvestments.map((inv) => (
-              <InvestmentCard key={inv.id} investment={inv} onClick={() => navigate(`/investments/edit/${inv.id}`)} />
-            ))}
-          </div>
-        </section>
-      )}
 
       {visibleInvestments.length === 0 && (
         <div className="dash-empty">
@@ -485,10 +446,8 @@ export default function Dashboard() {
       )}
 
       {!dashboardSections.netWorth
-        && !dashboardSections.portfolioStats
         && !dashboardSections.assetAllocation
-        && !dashboardSections.goalProgress
-        && !dashboardSections.topInvestments ? (
+        && !dashboardSections.goalProgress ? (
           <div className="dash-empty">
             <Target size={48} strokeWidth={1} />
             <h3>All dashboard sections are hidden</h3>

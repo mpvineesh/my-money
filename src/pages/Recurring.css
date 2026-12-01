@@ -394,3 +394,44 @@
   color: #9a3412;
   font-size: 0.82rem;
 }
+
+.recurring-auto-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--brand-700);
+  background: var(--brand-50);
+}
+
+.recurring-fund-card {
+  border-color: var(--brand-200);
+}
+
+.recurring-fund-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.recurring-fund-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--brand-50);
+  color: var(--brand-600);
+  flex-shrink: 0;
+}
+
+.recurring-fund-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}

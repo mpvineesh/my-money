@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { AuthProvider } from './context/AuthContext';
 import BottomNav from './components/BottomNav';
@@ -31,7 +31,6 @@ const Reminders = lazy(() => import('./pages/Reminders'));
 const Settings = lazy(() => import('./pages/Settings'));
 const FamilyMembers = lazy(() => import('./pages/FamilyMembers'));
 const Vault = lazy(() => import('./pages/Vault'));
-const Insights = lazy(() => import('./pages/Insights'));
 const MutualFunds = lazy(() => import('./pages/MutualFunds'));
 const Stocks = lazy(() => import('./pages/Stocks'));
 const Retirement = lazy(() => import('./pages/Retirement'));
@@ -100,7 +99,7 @@ export default function App() {
                 <Route path="/reminders" element={<RequireAuth><Reminders /></RequireAuth>} />
                 <Route path="/ai-insights" element={<RequireAuth><AiInsights /></RequireAuth>} />
                 <Route path="/monthly-review" element={<RequireAuth><MonthlyReview /></RequireAuth>} />
-                <Route path="/insights" element={<RequireAuth><Insights /></RequireAuth>} />
+                <Route path="/insights" element={<Navigate to="/monthly-review" replace />} />
                 <Route path="/retirement" element={<RequireAuth><Retirement /></RequireAuth>} />
                 <Route path="/income-planner" element={<RequireAuth><IncomePlanner /></RequireAuth>} />
                 <Route path="/calendar" element={<RequireAuth><Calendar /></RequireAuth>} />

@@ -15,7 +15,7 @@ const more = [
   ['/recurring', 'Recurring', Repeat], ['/reminders', 'Reminders', BellRing],
   ['/calendar', 'Calendar', CalendarDays], ['/retirement', 'Retirement', PiggyBank],
   ['/income-planner', 'Income Planner', CircleDollarSign],
-  ['/swing-trades', 'Swing Trades', CandlestickChart], ['/insights', 'Spending Insights', Sparkles],
+  ['/swing-trades', 'Swing Trades', CandlestickChart],
   ['/ai-insights', 'AI Insights', Sparkles], ['/monthly-review', 'Monthly Review', CalendarRange],
   ['/settings', 'Settings', SettingsIcon],
 ];

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Pencil, Plus, Repeat, Save, SkipForward, Trash2, User, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, Layers, Pencil, Plus, Repeat, Save, SkipForward, Trash2, User, Users } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import {
   formatCurrency,
@@ -8,6 +8,7 @@ import {
   getExpenseCategoryInfo,
   getExpenseSubcategoryInfo,
   getTypeInfo,
+  formatCompactCurrency,
 } from '../utils/constants';
 import './Recurring.css';
 
@@ -77,6 +78,7 @@ function getDueStatus(entry) {
 export default function Recurring() {
   const navigate = useNavigate();
   const [recording, setRecording] = useState(false);
+  const [expandedFunds, setExpandedFunds] = useState(() => new Set());
   const [recordMessage, setRecordMessage] = useState('');
   const {
     recurringEntries,
@@ -86,7 +88,21 @@ export default function Recurring() {
     deleteRecurringEntry,
     recordRecurringEntryNow,
     skipRecurringEntryNow,
+    updateRecurringEntry,
   } = useApp();
+  const sipEntries = useMemo(() => recurringEntries.filter((entry) => entry.kind === 'investment'), [recurringEntries]);
+  const manualSipCount = sipEntries.filter((entry) => !entry.autoCreate).length;
+
+  function setAutoRecordForAllSips(enabled) {
+    const message = enabled
+      ? `Auto-record all ${sipEntries.length} SIPs? Each one is recorded on its due date (when your bank debits it) as soon as you open the app.`
+      : 'Turn off auto-record for all SIPs? You will need to record each one yourself.';
+    if (!window.confirm(message)) return;
+    sipEntries.forEach((entry) => {
+      if (Boolean(entry.autoCreate) !== enabled) updateRecurringEntry(entry.id, { autoCreate: enabled });
+    });
+    setRecordMessage(enabled ? 'Auto-record is on for all SIPs.' : 'Auto-record is off for all SIPs.');
+  }
 
   const summary = useMemo(() => {
     const overdueCount = recurringEntries.filter((entry) => getDueStatus(entry).tone === 'danger').length;
@@ -128,6 +144,79 @@ export default function Recurring() {
       return right.monthly - left.monthly;
     });
   }, [recurringEntries]);
+
+  function isFundSip(entry) {
+    if (entry.kind !== 'investment') return false;
+    const linked = entry.linkedInvestmentId ? investments.find((inv) => inv.id === entry.linkedInvestmentId) : null;
+    return (linked?.type || entry.investmentType) === 'mutual_funds';
+  }
+
+  function toggleFunds(groupKey) {
+    setExpandedFunds((current) => {
+      const next = new Set(current);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  }
+
+  // Record every mutual fund SIP in a group in one go. Each one is dated by the usual
+  // rule: early -> its scheduled date, late -> today.
+  async function handleRecordFunds(group, funds) {
+    if (recording || !funds.length) return;
+    const total = funds.reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+    const dates = [...new Set(funds.map((entry) => entry.nextDueDate))].sort();
+    const when = dates.length === 1 ? formatDate(dates[0]) : `${formatDate(dates[0])} – ${formatDate(dates[dates.length - 1])}`;
+    const anyEarly = funds.some(isEarly);
+    if (!window.confirm(`Record ${funds.length} mutual fund SIP${funds.length === 1 ? '' : 's'} for ${group.name} totalling ${formatCurrency(total)} (due ${when})?${anyEarly ? ' SIPs recorded early count on their scheduled date.' : ''}`)) return;
+    setRecording(true);
+    setRecordMessage('');
+    const results = await Promise.allSettled(funds.map((entry) => recordRecurringEntryNow(entry.id, entry.nextDueDate)));
+    const failures = results.filter((result) => result.status === 'rejected').length;
+    setRecordMessage(failures
+      ? `${funds.length - failures} of ${funds.length} SIPs recorded. ${failures} could not be recorded (usually NAV unavailable) — retry them below.`
+      : `Recorded ${funds.length} mutual fund SIP${funds.length === 1 ? '' : 's'} for ${group.name}.`);
+    setRecording(false);
+  }
+
+  function renderFundGroup(group, funds) {
+    if (!funds.length) return null;
+    const expanded = expandedFunds.has(group.key);
+    const monthly = funds.reduce((sum, entry) => sum + getMonthlyEquivalent(entry), 0);
+    const nextDue = funds.map((entry) => entry.nextDueDate).sort()[0];
+    const dueCount = funds.filter((entry) => entry.nextDueDate <= getTodayDateValue()).length;
+    const autoCount = funds.filter((entry) => entry.autoCreate).length;
+    return (
+      <article className="recurring-card recurring-fund-card">
+        <div className="recurring-card-top">
+          <div className="recurring-fund-title">
+            <span className="recurring-fund-icon"><Layers size={18} /></span>
+            <div>
+              <div className="recurring-card-title-row">
+                <strong>Mutual Funds</strong>
+                <span className="recurring-group-count">{funds.length} SIP{funds.length === 1 ? '' : 's'}</span>
+                {dueCount ? <span className="recurring-status recurring-status-danger">{dueCount} due</span> : null}
+                {autoCount === funds.length ? <span className="recurring-auto-badge">Auto</span> : null}
+              </div>
+              <p>Next due {formatDate(nextDue)} · {formatCurrency(monthly)}/mo</p>
+            </div>
+          </div>
+          <div className="recurring-card-amount">{formatCurrency(funds.reduce((sum, entry) => sum + Number(entry.amount || 0), 0))}</div>
+        </div>
+        <div className="recurring-card-actions">
+          <button type="button" className="recurring-primary-btn" disabled={recording} onClick={() => handleRecordFunds(group, funds)}>
+            <Save size={16} />
+            <span>Record all {funds.length}</span>
+          </button>
+          <button type="button" className="recurring-review-btn" aria-expanded={expanded} onClick={() => toggleFunds(group.key)}>
+            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            <span>{expanded ? 'Hide funds' : 'Show funds'}</span>
+          </button>
+        </div>
+        {expanded ? <div className="recurring-fund-list">{funds.map(renderEntryCard)}</div> : null}
+      </article>
+    );
+  }
 
   function handleEdit(entry) {
     navigate(`/recurring/edit/${entry.id}`);
@@ -253,6 +342,7 @@ export default function Recurring() {
             <div className="recurring-card-title-row">
               <strong>{entry.title}</strong>
               <span className={`recurring-status recurring-status-${status.tone}`}>{status.label}</span>
+              {entry.autoCreate ? <span className="recurring-auto-badge" title="Recorded automatically on its due date">Auto</span> : null}
             </div>
             <p>{entry.kind === 'investment' ? 'Investment' : 'Expense'} · {formatFrequencyLabel(entry.frequency)} · {scopeLabel}</p>
           </div>
@@ -323,7 +413,7 @@ export default function Recurring() {
         </article>
         <article className="recurring-stat">
           <span className="recurring-stat-label">Monthly impact</span>
-          <strong>{formatCurrency(summary.estimatedMonthly)}</strong>
+          <strong>{formatCompactCurrency(summary.estimatedMonthly)}</strong>
           <span>Estimated monthly equivalent across all templates</span>
         </article>
       </section>
@@ -354,6 +444,23 @@ export default function Recurring() {
         </section>
       ) : null}
 
+      {sipEntries.length ? (
+        <section className="recurring-due-panel recurring-auto-panel">
+          <div>
+            <p className="recurring-list-label">Auto-record</p>
+            <h2>{manualSipCount ? `${manualSipCount} of ${sipEntries.length} SIPs are recorded by hand` : `All ${sipEntries.length} SIPs record automatically`}</h2>
+            <p className="recurring-early-note">
+              {manualSipCount
+                ? 'SIPs are bank auto-debits. Turn on auto-record and each one is added on its due date when you open the app.'
+                : 'Each SIP is added on its due date when you open the app. You can still record or skip one by hand.'}
+            </p>
+          </div>
+          <button type="button" className={manualSipCount ? 'btn-primary' : 'recurring-skip-btn'} onClick={() => setAutoRecordForAllSips(Boolean(manualSipCount))}>
+            {manualSipCount ? 'Auto-record all SIPs' : 'Turn off'}
+          </button>
+        </section>
+      ) : null}
+
       <section className="recurring-list-panel">
         <div className="recurring-list-head">
           <div>
@@ -375,7 +482,8 @@ export default function Recurring() {
                   <span className="recurring-group-total">{formatCurrency(group.monthly)}/mo</span>
                 </div>
                 <div className="recurring-list">
-                  {group.entries.map(renderEntryCard)}
+                  {renderFundGroup(group, group.entries.filter(isFundSip))}
+                  {group.entries.filter((entry) => !isFundSip(entry)).map(renderEntryCard)}
                 </div>
               </section>
             ))}
