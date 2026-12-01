@@ -148,6 +148,8 @@ export default function InvestmentForm() {
 
     investments.forEach((investment) => {
       const memberId = investment.memberId || DEFAULT_FAMILY_MEMBER.id;
+      // The account owner's label always comes from settings, not from whichever holding was read last.
+      if (options.has(memberId) && memberId === DEFAULT_FAMILY_MEMBER.id) return;
       const memberName = investment.memberName || DEFAULT_FAMILY_MEMBER.name;
       options.set(memberId, { id: memberId, name: memberName });
     });

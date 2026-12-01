@@ -1,10 +1,11 @@
 // Returns & tax helpers: XIRR (true annualised return) and an India 80C tracker.
 import { FAMILY_GOAL_SCOPE, isValidDateValue } from './constants.js';
+import { getLocalDateValue } from './dateMath.js';
 
 const MS_PER_YEAR = 365 * 24 * 60 * 60 * 1000;
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateValue();
 }
 
 function clampRate(rate) {

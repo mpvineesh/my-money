@@ -14,3 +14,9 @@ export function addMonthsToDateValue(dateValue, monthsToAdd) {
 
   return `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
 }
+
+// Today's date (YYYY-MM-DD) in the user's own timezone. `new Date().toISOString()`
+// is UTC, which in IST reads as yesterday until 05:30.
+export function getLocalDateValue(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}

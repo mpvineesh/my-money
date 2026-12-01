@@ -8,6 +8,7 @@ import InvestmentCard from '../components/InvestmentCard';
 import { Briefcase, CalendarRange, CandlestickChart, ChevronRight, Layers, ReceiptText, RefreshCw, Search, SlidersHorizontal, TrendingUp, Users } from 'lucide-react';
 import { Area, ComposedChart, LineChart, Line, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import './Investments.css';
+import { getLocalDateValue } from '../utils/dateMath';
 
 function buildMemberOptions(familyMembers, investments, ownerName = DEFAULT_FAMILY_MEMBER.name) {
   const options = new Map([[DEFAULT_FAMILY_MEMBER.id, { id: DEFAULT_FAMILY_MEMBER.id, name: ownerName }]]);
@@ -18,6 +19,8 @@ function buildMemberOptions(familyMembers, investments, ownerName = DEFAULT_FAMI
 
   investments.forEach((investment) => {
     const memberId = investment.memberId || DEFAULT_FAMILY_MEMBER.id;
+    // The account owner's label always comes from settings, not from whichever holding was read last.
+    if (options.has(memberId) && memberId === DEFAULT_FAMILY_MEMBER.id) return;
     const memberName = investment.memberName || DEFAULT_FAMILY_MEMBER.name;
     options.set(memberId, { id: memberId, name: memberName });
   });
@@ -155,7 +158,7 @@ export default function Investments() {
   function openContribution(investment) {
     setContributionTarget(investment);
     setContributionAmount('');
-    setContributionDate(new Date().toISOString().slice(0, 10));
+    setContributionDate(getLocalDateValue());
   }
 
   function closeContribution() {
@@ -305,7 +308,7 @@ export default function Investments() {
         </div>
       </header>
 
-      {visibleInvestments.length > 0 ? (
+      {memberSummaries.length > 1 ? (
         <section className="inv-family-panel">
           <div className="inv-family-panel-head">
             <div>
@@ -374,8 +377,8 @@ export default function Investments() {
 
           <div className="inv-progress-summary">
             <div>
-              <span className="inv-progress-summary-label">Current value</span>
-              <strong>{formatCompactCurrency(latestProgress?.currentValue || totalValue)}</strong>
+              <span className="inv-progress-summary-label">Invested</span>
+              <strong>{formatCompactCurrency(latestProgress?.investedAmount || 0)}</strong>
             </div>
             <div>
               <span className="inv-progress-summary-label">Tracked gain</span>
@@ -446,10 +449,6 @@ export default function Investments() {
 
           <div className="inv-progress-summary">
             <div>
-              <span className="inv-progress-summary-label">Current value</span>
-              <strong>{formatCompactCurrency(projectionSeries[0]?.baseline || totalValue)}</strong>
-            </div>
-            <div>
               <span className="inv-progress-summary-label">In {PROJECTION_YEARS} years</span>
               <strong>{formatCompactCurrency(projectedFuture?.projected || 0)}</strong>
             </div>
@@ -515,29 +514,6 @@ export default function Investments() {
 
       {showFilters ? (
         <div className="inv-filters">
-          <div className="inv-filter-group">
-            <label className="inv-filter-label">Family Member</label>
-            <div className="inv-filter-chips">
-              <button
-                type="button"
-                className={`filter-chip ${activeFilterMember === 'all' ? 'active' : ''}`}
-                onClick={() => setFilterMember('all')}
-              >
-                All members
-              </button>
-              {memberOptions.map((member) => (
-                <button
-                  key={member.id}
-                  type="button"
-                  className={`filter-chip ${activeFilterMember === member.id ? 'active' : ''}`}
-                  onClick={() => setFilterMember(member.id)}
-                >
-                  {member.name}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className="inv-filter-group">
             <label className="inv-filter-label">Type</label>
             <div className="inv-filter-chips">
@@ -693,7 +669,7 @@ export default function Investments() {
                 <input
                   type="date"
                   value={contributionDate}
-                  max={new Date().toISOString().slice(0, 10)}
+                  max={getLocalDateValue()}
                   onChange={(event) => setContributionDate(event.target.value)}
                 />
               </label>

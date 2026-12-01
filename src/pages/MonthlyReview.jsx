@@ -16,6 +16,7 @@ import {
   isValidDateValue,
 } from '../utils/constants';
 import './MonthlyReview.css';
+import { getLocalDateValue } from '../utils/dateMath';
 
 
 function formatMonthShort(periodKey) {
@@ -102,7 +103,7 @@ function formatMonthLabel(periodKey) {
 }
 
 function getDaysUntil(dateValue) {
-  const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00`);
+  const today = new Date(`${getLocalDateValue()}T00:00:00`);
   const dueDate = new Date(`${dateValue}T00:00:00`);
   return Math.round((dueDate.getTime() - today.getTime()) / 86400000);
 }
@@ -181,7 +182,6 @@ export default function MonthlyReview() {
       monthlyExpenses,
       totalSpent,
       categoryBreakdown,
-      monthlyInvestmentAdds,
       investedThisMonth,
       investmentAdditions,
       investmentTrend,
@@ -227,7 +227,7 @@ export default function MonthlyReview() {
           <Briefcase size={20} />
           <span>Invested</span>
           <strong>{formatCurrency(review.investedThisMonth)}</strong>
-          <p>{review.monthlyInvestmentAdds.length} updated holding{review.monthlyInvestmentAdds.length === 1 ? '' : 's'}</p>
+          <p>{review.investmentAdditions.length ? `Added to ${review.investmentAdditions.length} holding${review.investmentAdditions.length === 1 ? '' : 's'}` : 'No new money this month'}</p>
         </article>
         <article className={`monthly-review-stat ${review.overBudgetItems.length ? 'danger' : ''}`}>
           <AlertTriangle size={20} />
@@ -346,8 +346,7 @@ export default function MonthlyReview() {
           New money added to each holding in {formatMonthLabel(periodKey)}.
         </p>
         {review.investmentAdditions.length ? (
-          <>
-            {review.investmentAdditions.map((item) => (
+          review.investmentAdditions.map((item) => (
               <div key={item.id} className={`monthly-review-row ${item.added < 0 ? 'danger' : ''}`}>
                 <div className="monthly-review-add-info">
                   <span className="monthly-review-add-name">{item.name}</span>
@@ -357,12 +356,7 @@ export default function MonthlyReview() {
                 </div>
                 <strong>{item.added >= 0 ? '+' : ''}{formatCurrency(item.added)}</strong>
               </div>
-            ))}
-            <div className="monthly-review-row monthly-review-add-total">
-              <span>Total added</span>
-              <strong>{formatCurrency(review.investedThisMonth)}</strong>
-            </div>
-          </>
+            ))
         ) : (
           <p className="monthly-review-empty">No investment additions recorded for this month.</p>
         )}

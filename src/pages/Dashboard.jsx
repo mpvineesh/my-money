@@ -7,7 +7,7 @@ import InvestmentCard from '../components/InvestmentCard';
 import GoalCard from '../components/GoalCard';
 import MotivationBanner from '../components/MotivationBanner';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, LineChart, Line, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { TrendingUp, TrendingDown, Wallet, Target, ChevronRight, Landmark, CreditCard, CalendarRange, BellRing, Repeat, AlertTriangle } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, Target, ChevronRight, Landmark, CalendarRange, BellRing, Repeat, AlertTriangle } from 'lucide-react';
 import { buildNetWorthSeries, getCurrentMonthValue, getDaysUntil, getExpensePeriodKey } from '../utils/netWorthHistory';
 import { sumGoalSavings } from '../utils/finance';
 import './Dashboard.css';
@@ -336,6 +336,7 @@ export default function Dashboard() {
               <article className="dash-hero-chip">
                 <span>Loan liability</span>
                 <strong>{formatCompactCurrency(stats.totalLoanPrincipal)}</strong>
+                {stats.totalMonthlyEmi ? <small>EMI {formatCompactCurrency(stats.totalMonthlyEmi)}/mo</small> : null}
               </article>
             </div>
           </section>
@@ -345,8 +346,8 @@ export default function Dashboard() {
           <section className="dash-networth-panel">
             <div className="dash-networth-header">
               <div>
-                <p className="dash-networth-label">Balance Sheet</p>
-                <h2 className="dash-networth-title">Net worth snapshot</h2>
+                <p className="dash-networth-label">History</p>
+                <h2 className="dash-networth-title">Net worth trend</h2>
               </div>
               <div className="dash-networth-toggle">
                 <button
@@ -366,41 +367,8 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="dash-networth-summary">
-              <article className="dash-networth-stat dash-networth-primary">
-                <span className="dash-networth-stat-label">Net worth</span>
-                <strong>{formatCompactCurrency(stats.netWorth)}</strong>
-                <span>{stats.netWorth >= 0 ? 'Assets minus liabilities' : 'Liabilities exceed current assets'}</span>
-              </article>
-              <article className="dash-networth-stat">
-                <span className="dash-networth-stat-label">Liquid assets</span>
-                <strong>{formatCompactCurrency(stats.liquidAssets)}</strong>
-                <span>Cash + portfolio value</span>
-              </article>
-              <article className="dash-networth-stat">
-                <span className="dash-networth-stat-label">Loan liability</span>
-                <strong>{formatCompactCurrency(stats.totalLoanPrincipal)}</strong>
-                <span>{stats.totalMonthlyEmi ? `EMI outflow ${formatCompactCurrency(stats.totalMonthlyEmi)}/mo` : 'No EMI tracked'}</span>
-              </article>
-              <article className="dash-networth-stat">
-                <span className="dash-networth-stat-label">Goal funding</span>
-                <strong>{formatCompactCurrency(stats.totalGoalCurrent)}</strong>
-                <span>{stats.totalGoalTarget ? `${Math.round(stats.goalCoverage)}% of ${formatCompactCurrency(stats.totalGoalTarget)}` : 'No goal target set yet'}</span>
-              </article>
-            </div>
-
             <div className="dash-networth-chart-card">
               <div className="dash-networth-chart-summary">
-                <div>
-                  <span className="dash-networth-chart-label">Current net worth</span>
-                  <strong>{formatCompactCurrency(latestNetWorth?.netWorth ?? stats.netWorth)}</strong>
-                </div>
-                <div>
-                  <span className="dash-networth-chart-label">{netWorthRange === 'month' ? 'Month-on-month' : 'Year-on-year'}</span>
-                  <strong className={netWorthChange >= 0 ? 'dash-positive' : 'dash-negative'}>
-                    {netWorthChange >= 0 ? '+' : ''}{formatCompactCurrency(netWorthChange)}
-                  </strong>
-                </div>
                 <ChartDurationFilter value={netWorthPeriod} onChange={setNetWorthPeriod} label="Net worth chart duration" />
               </div>
 
@@ -451,14 +419,6 @@ export default function Dashboard() {
           <span className="stat-label">Cash reserve</span>
           <span className="stat-value">{formatCompactCurrency(cash)}</span>
           <span className="stat-sub">Liquid cash available</span>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-icon dash-neutral-icon">
-            <CreditCard size={20} />
-          </div>
-          <span className="stat-label">Loan exposure</span>
-          <span className="stat-value">{formatCompactCurrency(stats.totalLoanPrincipal)}</span>
-          <span className="stat-sub">{stats.totalMonthlyEmi ? `EMI ${formatCompactCurrency(stats.totalMonthlyEmi)}/mo` : 'No monthly EMI recorded'}</span>
         </div>
       </div>
       ) : null}

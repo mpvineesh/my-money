@@ -7,6 +7,7 @@ import { buildBackup, downloadJson, toCsv, downloadCsv } from '../utils/backup';
 import { isAppLockEnabled, setAppPin, disableAppLock } from '../utils/appLock';
 import { FEATURES } from '../config';
 import './Settings.css';
+import { getLocalDateValue } from '../utils/dateMath';
 
 const INVESTMENT_COLUMNS = [
   { label: 'Name', value: 'name' },
@@ -75,7 +76,7 @@ export default function Settings() {
   } = ctx;
   const dashboardSections = appSettings?.dashboardSections || {};
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateValue();
   const fileInputRef = useRef(null);
   const [restoreMsg, setRestoreMsg] = useState('');
   const [restoreBusy, setRestoreBusy] = useState(false);

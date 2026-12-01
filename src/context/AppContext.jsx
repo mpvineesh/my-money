@@ -73,7 +73,7 @@ import { THEME_IDS, DEFAULT_THEME, getThemeInfo } from '../utils/themes';
 import { BACKUP_VERSION, BACKUP_COLLECTIONS } from '../utils/backup';
 import { recurringInvestmentChanges, resolveRecurringRecordDates } from '../utils/recurringInvestment';
 import { mergeHistorySnapshot } from '../utils/investmentHistory';
-import { addMonthsToDateValue } from '../utils/dateMath';
+import { addMonthsToDateValue, getLocalDateValue } from '../utils/dateMath';
 import { fetchLatestNav, fetchNavOnDate } from '../utils/navService';
 import { useAuth } from './useAuth';
 import { db } from '../firebase';
@@ -223,7 +223,7 @@ function normalizeExpenseBudget(budget, customCategories = [], customSubcategori
 
   return {
     id: budget?.id || uuidv4(),
-    periodKey: /^\d{4}-\d{2}$/.test(String(budget?.periodKey || '').trim()) ? String(budget.periodKey).trim() : new Date().toISOString().slice(0, 7),
+    periodKey: /^\d{4}-\d{2}$/.test(String(budget?.periodKey || '').trim()) ? String(budget.periodKey).trim() : getLocalDateValue().slice(0, 7),
     categoryValue: categoryInfo.value,
     categoryLabel: categoryInfo.label,
     subcategoryValue: subcategoryInfo?.value || '',

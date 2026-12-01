@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../context/useApp';
 import { ArrowLeft, Save, Trash2 } from 'lucide-react';
 import './InvestmentForm.css';
+import { getLocalDateValue } from '../utils/dateMath';
 
 function getInitialForm(loans, id) {
   if (id) {
@@ -12,7 +13,7 @@ function getInitialForm(loans, id) {
         name: l.name || '',
         principal: l.principal || '',
         outstandingBalance: l.outstandingBalance ?? l.principal ?? '',
-        balanceDate: l.balanceDate || new Date().toISOString().slice(0, 10),
+        balanceDate: l.balanceDate || getLocalDateValue(),
         annualRate: l.annualRate || '',
         termMonths: l.termMonths || '',
         startDate: l.startDate || '',
@@ -25,7 +26,7 @@ function getInitialForm(loans, id) {
     name: '',
     principal: '',
     outstandingBalance: '',
-    balanceDate: new Date().toISOString().slice(0, 10),
+    balanceDate: getLocalDateValue(),
     annualRate: '',
     termMonths: '',
     startDate: '',

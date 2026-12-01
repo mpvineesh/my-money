@@ -88,6 +88,13 @@
   color: white;
 }
 
+.dash-hero-chip small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
 .dash-greeting {
   font-size: 0.8rem;
   color: var(--brand-500);
@@ -408,7 +415,7 @@
 
 .dash-stats-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin-bottom: 24px;
 }

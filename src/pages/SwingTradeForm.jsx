@@ -6,9 +6,10 @@ import { formatCurrency } from '../utils/constants';
 import { computeTradeCharges, CHARGE_LABELS, TRADE_SEGMENTS } from '../utils/tradeCharges';
 import './InvestmentForm.css';
 import './SwingTradeForm.css';
+import { getLocalDateValue } from '../utils/dateMath';
 
 function getToday() {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateValue();
 }
 
 function getInitialForm(swingTrades, id) {

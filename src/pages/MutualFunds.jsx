@@ -5,11 +5,12 @@ import { useApp } from '../context/useApp';
 import { formatCurrency, calculateReturns, DEFAULT_FAMILY_MEMBER } from '../utils/constants';
 import { searchSchemes, fetchLatestNav } from '../utils/navService';
 import './MutualFunds.css';
+import { getLocalDateValue } from '../utils/dateMath';
 
 const EMPTY = { id: '', name: '', schemeCode: '', schemeName: '', units: '', investedAmount: '', sipAmount: '' };
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return getLocalDateValue();
 }
 
 export default function MutualFunds() {
