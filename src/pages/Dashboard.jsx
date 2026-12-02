@@ -312,8 +312,9 @@ export default function Dashboard() {
       ) : null}
 
       {milestones.length ? (() => {
-        const fresh = milestones.find((item) => item.status === 'unlocked' && !item.celebratedAt);
-        const next = milestones.find((item) => item.status === 'upcoming');
+        const shown = investmentVisibilityMember ? milestones.filter((item) => item.memberId === investmentVisibilityMember.id) : milestones;
+        const fresh = shown.find((item) => item.status === 'unlocked' && !item.celebratedAt);
+        const next = shown.find((item) => item.status === 'upcoming');
         return (
           <>
             {fresh ? (

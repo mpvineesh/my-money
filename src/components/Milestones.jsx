@@ -9,7 +9,7 @@ import './Milestones.css';
 
 const basisLabel = (basis) => (basis === 'spendable' ? 'Spendable' : 'Net worth');
 
-function MilestoneSheet({ milestone, onClose }) {
+function MilestoneSheet({ milestone, defaultMemberId, onClose }) {
   const { addMilestone, updateMilestone, deleteMilestone, investmentMemberOptions, isReadOnly } = useApp();
   const isEdit = Boolean(milestone?.id);
   const [form, setForm] = useState(() => ({
@@ -19,7 +19,7 @@ function MilestoneSheet({ milestone, onClose }) {
     basis: milestone?.basis || 'networth',
     cost: milestone?.cost ? String(milestone.cost) : '',
     stayAbove: Boolean(milestone?.stayAbove),
-    memberId: milestone?.memberId || FAMILY_GOAL_SCOPE.id,
+    memberId: milestone?.memberId || defaultMemberId || FAMILY_GOAL_SCOPE.id,
     notes: milestone?.notes || '',
   }));
   const [error, setError] = useState('');
@@ -231,12 +231,18 @@ function Rung({ milestone, onOpen, onDone, onUndo, readOnly }) {
 }
 
 export default function Milestones() {
-  const { milestones, investments, cash, loans, isReadOnly, updateMilestone } = useApp();
+  const { milestones: allMilestones, investments, cash, loans, isReadOnly, updateMilestone, investmentVisibilityMember } = useApp();
+  // Follow the Investment visibility setting: one member shows their own
+  // milestones measured on their own holdings.
+  const scopeId = investmentVisibilityMember?.id || FAMILY_GOAL_SCOPE.id;
+  const isFamily = scopeId === FAMILY_GOAL_SCOPE.id;
+  const milestones = isFamily ? allMilestones : allMilestones.filter((item) => item.memberId === scopeId);
   const [editing, setEditing] = useState(null);
   const [finishing, setFinishing] = useState(null);
 
-  const netWorth = useMemo(() => measureWealth({ investments, cash, loans }), [cash, investments, loans]);
-  const spendable = useMemo(() => measureWealth({ investments, cash, loans }, { basis: 'spendable' }), [cash, investments, loans]);
+  const netWorth = useMemo(() => measureWealth({ investments, cash, loans }, { memberId: scopeId }), [cash, investments, loans, scopeId]);
+  const spendable = useMemo(() => measureWealth({ investments, cash, loans }, { memberId: scopeId, basis: 'spendable' }), [cash, investments, loans, scopeId]);
+  const wealthLabel = isFamily ? 'Net worth today' : `${investmentVisibilityMember.name}'s holdings today`;
   const next = milestones.find((item) => item.status === 'upcoming');
   const firstUpcoming = milestones.findIndex((item) => item.status === 'upcoming');
   const hereIndex = firstUpcoming === -1 ? milestones.length : firstUpcoming;
@@ -251,7 +257,7 @@ export default function Milestones() {
       <span className="ms-here-dot" aria-hidden="true" />
       <div>
         <strong>You are here · {formatCompactCurrency(netWorth)}</strong>
-        <span>Net worth today{spendable !== netWorth ? ` · spendable ${formatCompactCurrency(spendable)}` : ''}</span>
+        <span>{wealthLabel}{spendable !== netWorth ? ` · spendable ${formatCompactCurrency(spendable)}` : ''}</span>
       </div>
     </li>
   );
@@ -290,7 +296,7 @@ export default function Milestones() {
       ) : (
         <div className="goals-empty">
           <Flag size={44} strokeWidth={1} />
-          <h3>Set wealth milestones</h3>
+          <h3>{isFamily ? 'Set wealth milestones' : `No milestones for ${investmentVisibilityMember.name} yet`}</h3>
           <p>Pick a reward and the number that unlocks it. You'll see how far away it is and roughly when you'll get there.</p>
           {!isReadOnly ? <button type="button" className="btn-primary" onClick={() => setEditing({})}>Add your first milestone</button> : null}
         </div>
@@ -299,11 +305,11 @@ export default function Milestones() {
       {milestones.length ? (
         <p className="ms-footnote">
           Dates assume your recurring investments continue and holdings grow about {Math.round(MILESTONE_ANNUAL_RETURN * 100)}% a year. Once unlocked, a milestone stays unlocked through market dips.
-          {' '}Today's net worth: {formatCurrency(netWorth)}.
+          {' '}{wealthLabel}: {formatCurrency(netWorth)}.
         </p>
       ) : null}
 
-      {editing ? <MilestoneSheet key={editing.id || 'new'} milestone={editing.id ? editing : null} onClose={() => setEditing(null)} /> : null}
+      {editing ? <MilestoneSheet key={editing.id || 'new'} milestone={editing.id ? editing : null} defaultMemberId={scopeId} onClose={() => setEditing(null)} /> : null}
       {finishing ? <DoneSheet key={finishing.id} milestone={finishing} onClose={() => setFinishing(null)} /> : null}
     </div>
   );
