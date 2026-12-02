@@ -9,6 +9,8 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, LineChart, Line, Car
 import { Wallet, Target, ChevronRight, CalendarRange, BellRing, Repeat, AlertTriangle } from 'lucide-react';
 import { buildNetWorthSeries, getCurrentMonthValue, getDaysUntil, getExpensePeriodKey } from '../utils/netWorthHistory';
 import { sumGoalSavings } from '../utils/finance';
+import { etaLabel } from '../utils/milestones';
+import { getLocalDateValue } from '../utils/dateMath';
 import './Dashboard.css';
 import { CHART_GRID, CHART_SECONDARY, CHART_TICK_STYLE } from '../utils/chartTheme';
 
@@ -56,6 +58,9 @@ export default function Dashboard() {
     netWorthSnapshots,
     appSettings,
     themePrimary,
+    milestones,
+    updateMilestone,
+    isReadOnly,
   } = useApp();
   const navigate = useNavigate();
   const [netWorthRange, setNetWorthRange] = useState('month');
@@ -305,6 +310,39 @@ export default function Dashboard() {
           </div>
         </section>
       ) : null}
+
+      {milestones.length ? (() => {
+        const fresh = milestones.find((item) => item.status === 'unlocked' && !item.celebratedAt);
+        const next = milestones.find((item) => item.status === 'upcoming');
+        return (
+          <>
+            {fresh ? (
+              <section className="dash-milestone-unlocked" role="status">
+                <span className="dash-milestone-emoji" aria-hidden="true">{fresh.icon}</span>
+                <div>
+                  <strong>Milestone unlocked: {fresh.name} 🎉</strong>
+                  <span>{fresh.basis === 'spendable' ? 'Spendable wealth' : 'Net worth'} crossed {formatCompactCurrency(fresh.line)}. You earned it.</span>
+                </div>
+                <div className="dash-milestone-actions">
+                  <button type="button" onClick={() => navigate('/goals?tab=milestones')}>View</button>
+                  {!isReadOnly ? <button type="button" className="subtle" onClick={() => updateMilestone(fresh.id, { celebratedAt: getLocalDateValue() })}>Dismiss</button> : null}
+                </div>
+              </section>
+            ) : null}
+            {next ? (
+              <button type="button" className="dash-milestone-next" onClick={() => navigate('/goals?tab=milestones')}>
+                <span className="dash-milestone-emoji" aria-hidden="true">{next.icon}</span>
+                <span className="dash-milestone-copy">
+                  <small>Next milestone · {next.name}</small>
+                  <strong>{formatCompactCurrency(next.remaining)} to go <em>{etaLabel(next)}</em></strong>
+                  <span className="dash-milestone-bar"><span style={{ width: `${Math.round(next.progress * 100)}%` }} /></span>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            ) : null}
+          </>
+        );
+      })() : null}
 
       {dashboardSections.netWorth ? (
         <>

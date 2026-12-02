@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { evaluateMilestones, newlyUnlocked, normalizeMilestone, normalizeMilestones } from '../utils/milestones.js';
 import {
   loadInvestments,
   saveInvestments,
@@ -417,6 +418,7 @@ function normalizeAppSettings(appSettings) {
       typeof appSettings?.ownerName === 'string' && appSettings.ownerName.trim()
         ? appSettings.ownerName.trim().slice(0, 40)
         : DEFAULT_FAMILY_MEMBER.name,
+    milestones: normalizeMilestones(appSettings?.milestones),
   };
 }
 
@@ -2684,6 +2686,45 @@ export function AppProvider({ children }) {
     ? { ...investmentVisibilityMember, name: ownerName }
     : investmentVisibilityMember;
 
+  const milestones = useMemo(() => evaluateMilestones(
+    appSettings?.milestones || [],
+    // Milestones measure the whole household, whatever the investment view filter is.
+    {
+      investments: scopedInvestments,
+      cash: scopedCash,
+      loans: memberScopeId ? [] : loans,
+      recurringEntries: memberScopeId ? scopedRecurringEntries : displayRecurringEntries,
+    },
+    getTodayDateValue(),
+  ), [appSettings?.milestones, displayRecurringEntries, loans, memberScopeId, scopedCash, scopedInvestments, scopedRecurringEntries]);
+
+  const saveMilestones = useCallback((transform) => {
+    if (readOnlyRef.current) throw new Error('This account has view-only access.');
+    return updateAppSettings((current) => ({ milestones: transform(current.milestones || []) }));
+  }, [updateAppSettings]);
+
+  const addMilestone = useCallback((milestone) => saveMilestones((list) => [
+    ...list,
+    normalizeMilestone({ ...milestone, id: uuidv4() }),
+  ]), [saveMilestones]);
+
+  const updateMilestone = useCallback((id, changes) => saveMilestones((list) => list.map((item) => (
+    item.id === id ? normalizeMilestone({ ...item, ...changes, id }) : item
+  ))), [saveMilestones]);
+
+  const deleteMilestone = useCallback((id) => saveMilestones((list) => list.filter((item) => item.id !== id)), [saveMilestones]);
+
+  // Stamp the day a milestone's line was first crossed, so a later market dip
+  // does not take the reward away.
+  useEffect(() => {
+    if (!user || !liveDataReady || isReadOnly) return;
+    const crossed = newlyUnlocked(milestones).map((item) => item.id);
+    if (!crossed.length) return;
+    const today = getTodayDateValue();
+    const next = (appSettings?.milestones || []).map((item) => (crossed.includes(item.id) && !item.unlockedAt ? { ...item, unlockedAt: today } : item));
+    setDoc(doc(db, 'users', user.uid, 'settings', 'preferences'), { milestones: next }, { merge: true });
+  }, [appSettings?.milestones, isReadOnly, liveDataReady, milestones, user]);
+
   const value = {
     household,
     isReadOnly,
@@ -2731,6 +2772,10 @@ export function AppProvider({ children }) {
     addGoal,
     updateGoal,
     deleteGoal,
+    milestones,
+    addMilestone,
+    updateMilestone,
+    deleteMilestone,
     addLoan,
     updateLoan,
     deleteLoan,

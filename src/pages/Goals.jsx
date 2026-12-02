@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/useApp';
 import { formatCurrency } from '../utils/constants';
 import { sumGoalSavings } from '../utils/finance';
 import GoalCard from '../components/GoalCard';
+import Milestones from '../components/Milestones';
 import { Target, Plus } from 'lucide-react';
 import './Goals.css';
 
@@ -11,6 +12,9 @@ export default function Goals() {
   const { goals } = useApp();
   const navigate = useNavigate();
   const [sortBy, setSortBy] = useState('priority');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'milestones' ? 'milestones' : 'goals';
+  const setTab = (next) => setSearchParams(next === 'milestones' ? { tab: next } : {}, { replace: true });
 
   const sorted = useMemo(() => {
     const result = [...goals];
@@ -50,11 +54,21 @@ export default function Goals() {
           <p className="goals-label">Financial Goals</p>
           <h1 className="goals-title">My Goals</h1>
         </div>
-        <button className="goals-add-btn" onClick={() => navigate('/goals/add')}>
-          <Plus size={18} />
-          <span>New Goal</span>
-        </button>
+        {tab === 'goals' ? (
+          <button className="goals-add-btn" onClick={() => navigate('/goals/add')}>
+            <Plus size={18} />
+            <span>New Goal</span>
+          </button>
+        ) : null}
       </header>
+
+      <div className="goals-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'goals'} className={tab === 'goals' ? 'active' : ''} onClick={() => setTab('goals')}>Savings goals</button>
+        <button type="button" role="tab" aria-selected={tab === 'milestones'} className={tab === 'milestones' ? 'active' : ''} onClick={() => setTab('milestones')}>Milestones</button>
+      </div>
+
+      {tab === 'milestones' ? <Milestones /> : (
+      <>
 
       {goals.length > 0 && (
         <div className="goals-overview">
@@ -130,6 +144,8 @@ export default function Goals() {
             Add Your First Goal
           </button>
         </div>
+      )}
+      </>
       )}
     </div>
   );
