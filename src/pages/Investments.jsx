@@ -62,7 +62,7 @@ function buildMemberSummaries(investments, memberOptions) {
     currentSummary.investedAmount += Number(investment.investedAmount) || 0;
     currentSummary.currentValue += Number(investment.currentValue) || 0;
     currentSummary.gain += (Number(investment.currentValue) || 0) - (Number(investment.investedAmount) || 0);
-    currentSummary.count += 1;
+    if (investment.status !== 'redeemed') currentSummary.count += 1;
 
     summaryMap.set(memberId, currentSummary);
   });
@@ -253,13 +253,14 @@ export default function Investments() {
   // Mutual funds and stocks are managed on their own screens; collapse each into one
   // summary card here so the main list stays readable.
   const otherInvestments = useMemo(
-    () => filtered.filter((inv) => inv.type !== 'mutual_funds' && inv.type !== 'stocks'),
+    () => filtered.filter((inv) => inv.type !== 'mutual_funds' && inv.type !== 'stocks' && inv.status !== 'redeemed'),
     [filtered],
   );
   const aggregateByType = useMemo(() => {
     const acc = {};
     filtered.forEach((inv) => {
       if (inv.type !== 'mutual_funds' && inv.type !== 'stocks') return;
+      if (inv.status === 'redeemed') return;
       const a = acc[inv.type] || (acc[inv.type] = { count: 0, invested: 0, current: 0 });
       a.count += 1;
       a.invested += Number(inv.investedAmount) || 0;

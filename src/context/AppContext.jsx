@@ -74,6 +74,7 @@ import { THEME_IDS, DEFAULT_THEME, getThemeInfo } from '../utils/themes';
 import { BACKUP_VERSION, BACKUP_COLLECTIONS } from '../utils/backup';
 import { recurringInvestmentChanges, resolveRecurringRecordDates } from '../utils/recurringInvestment';
 import { mergeHistorySnapshot } from '../utils/investmentHistory';
+import { applyRedemption } from '../utils/holdings';
 import { addMonthsToDateValue, getLocalDateValue } from '../utils/dateMath';
 import { editContributionInHistory } from '../utils/activity';
 import { fetchLatestNav, fetchNavOnDate, warmNavServer } from '../utils/navService';
@@ -2097,7 +2098,7 @@ export function AppProvider({ children }) {
             navValue: nav,
             navDate,
             snapshotDate: when,
-            historySource: 'lumpsum',
+      historySource: 'lumpsum',
           });
           return { ok: true, nav, navDate, units: contribution / nav };
         }
@@ -2109,10 +2110,111 @@ export function AppProvider({ children }) {
       investedAmount: (Number(investment.investedAmount) || 0) + contribution,
       currentValue: (Number(investment.currentValue) || 0) + contribution,
       snapshotDate: when,
-            historySource: 'lumpsum',
+      historySource: 'lumpsum',
     });
     return { ok: true };
   }, [investments, updateInvestment]);
+
+  // Redeem from a holding: the amount received leaves, the cost basis of the redeemed units
+  // comes off the invested amount, and a full redemption closes the holding (status
+  // 'redeemed'). Its history stays, so past net worth and transactions are unchanged.
+  // A full redemption also removes the SIPs linked to the holding.
+  const closeLinkedSips = useCallback((id) => {
+    recurringEntries
+      .filter((entry) => entry.kind === 'investment' && entry.linkedInvestmentId === id)
+      .forEach((entry) => deleteRecurringEntry(entry.id));
+  }, [deleteRecurringEntry, recurringEntries]);
+
+  const navForRedemption = useCallback(async (investment, date, full) => {
+    if (!investment.schemeCode || !(Number(investment.units) > 0)) return { nav: 0 };
+    try {
+      const { nav } = await fetchNavOnDate(investment.schemeCode, date);
+      return { nav: Number(nav) || 0 };
+    } catch {
+      // A full redemption needs no NAV; a partial one does, to know how many units left.
+      return full ? { nav: 0 } : { error: 'NAV is unavailable right now, so the redeemed units cannot be worked out. Please retry in a moment.' };
+    }
+  }, []);
+
+  const redeemInvestment = useCallback(async (id, { amount, full, date } = {}) => {
+    if (readOnlyRef.current) return { ok: false, error: 'Read-only access.' };
+    const investment = investments.find((item) => item.id === id);
+    if (!investment) return { ok: false, error: 'Investment not found.' };
+    const when = normalizeHistoryDate(date, getTodayDateValue());
+    const navResult = await navForRedemption(investment, when, full);
+    if (navResult.error) return { ok: false, error: navResult.error };
+    const result = applyRedemption(investment, { amount, full, nav: navResult.nav, date: when, kind: 'redeem' });
+    if (result.error) return { ok: false, error: result.error };
+    updateInvestment(id, result.changes);
+    if (result.changes.status === 'redeemed') closeLinkedSips(id);
+    return { ok: true, closed: result.changes.status === 'redeemed' };
+  }, [closeLinkedSips, investments, navForRedemption, updateInvestment]);
+
+  // Switch from one fund to another: the source is redeemed (fully or in part) and the
+  // same amount buys units in the target at the target's NAV on the switch date. The
+  // target is an existing holding (`targetId`) or a new scheme (`newScheme`).
+  const switchInvestment = useCallback(async (id, { amount, full, date, targetId, newScheme } = {}) => {
+    if (readOnlyRef.current) return { ok: false, error: 'Read-only access.' };
+    const source = investments.find((item) => item.id === id);
+    if (!source) return { ok: false, error: 'Investment not found.' };
+    const target = targetId ? investments.find((item) => item.id === targetId) : null;
+    if (targetId && !target) return { ok: false, error: 'The fund to switch into was not found.' };
+    if (!target && !newScheme?.schemeCode) return { ok: false, error: 'Choose the fund to switch into.' };
+    if (target && target.id === source.id) return { ok: false, error: 'Choose a different fund to switch into.' };
+    const when = normalizeHistoryDate(date, getTodayDateValue());
+    const moved = Number(amount) || 0;
+
+    // Fetch every NAV first, so a failure leaves both holdings untouched.
+    const navResult = await navForRedemption(source, when, full);
+    if (navResult.error) return { ok: false, error: navResult.error };
+    const targetSchemeCode = target ? target.schemeCode : newScheme.schemeCode;
+    let targetNav = null;
+    if (targetSchemeCode) {
+      try {
+        targetNav = await fetchNavOnDate(targetSchemeCode, when);
+      } catch {
+        targetNav = null;
+      }
+      if (!(Number(targetNav?.nav) > 0)) return { ok: false, error: 'NAV of the fund you are switching into is unavailable right now. Please retry in a moment.' };
+    }
+
+    const targetName = target ? target.name : newScheme.schemeName;
+    const result = applyRedemption(source, { amount: moved, full, nav: navResult.nav, date: when, kind: 'switch', switchedToName: targetName });
+    if (result.error) return { ok: false, error: result.error };
+
+    const boughtUnits = targetNav ? moved / targetNav.nav : 0;
+    if (target) {
+      const units = (Number(target.units) || 0) + boughtUnits;
+      updateInvestment(target.id, {
+        ...(targetNav ? { units, navValue: targetNav.nav, navDate: targetNav.date, currentValue: Math.round(units * targetNav.nav) } : { currentValue: (Number(target.currentValue) || 0) + moved }),
+        investedAmount: (Number(target.investedAmount) || 0) + moved,
+        snapshotDate: when,
+        historySource: 'switch_in',
+      });
+    } else {
+      addInvestment({
+        name: newScheme.schemeName,
+        schemeCode: newScheme.schemeCode,
+        schemeName: newScheme.schemeName,
+        type: 'mutual_funds',
+        units: boughtUnits,
+        investedAmount: moved,
+        currentValue: Math.round(boughtUnits * targetNav.nav),
+        navValue: targetNav.nav,
+        navDate: targetNav.date,
+        sipAmount: 0,
+        memberId: source.memberId || DEFAULT_FAMILY_MEMBER.id,
+        memberName: source.memberName || DEFAULT_FAMILY_MEMBER.name,
+        startDate: when,
+        risk: source.risk || 'medium',
+        snapshotDate: when,
+        historySource: 'switch_in',
+      });
+    }
+    updateInvestment(id, result.changes);
+    if (result.changes.status === 'redeemed') closeLinkedSips(id);
+    return { ok: true, closed: result.changes.status === 'redeemed', units: boughtUnits };
+  }, [addInvestment, closeLinkedSips, investments, navForRedemption, updateInvestment]);
 
   const recordRecurringEntryNow = useCallback(async (id, recordedDate = getTodayDateValue(), { auto = false } = {}) => {
     if (readOnlyRef.current) return null;
@@ -2762,6 +2864,8 @@ export function AppProvider({ children }) {
     deleteInvestment,
     contributeToInvestment,
     addLumpsumToInvestment,
+    redeemInvestment,
+    switchInvestment,
     refreshNavPrices,
     addSwingTrade,
     updateSwingTrade,

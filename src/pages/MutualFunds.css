@@ -107,3 +107,19 @@
   .mf-modal-backdrop { align-items: center; padding: 20px; }
   .mf-modal { border-radius: 24px; }
 }
+
+/* Redeem / switch */
+.mf-seg { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface-2); }
+.mf-seg button { flex: 1; padding: 8px 10px; border: none; border-radius: 9px; background: transparent; color: var(--text-muted); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.mf-seg button.active { background: var(--surface); color: var(--brand-700); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+.mf-field { display: grid; gap: 6px; }
+.mf-field > span { color: var(--text-soft); font-size: 0.78rem; font-weight: 600; }
+
+.mf-redeemed { margin-top: 18px; }
+.mf-redeemed-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 14px; background: transparent; color: var(--text-soft); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.mf-redeemed-toggle svg { transition: transform 0.2s ease; }
+.mf-redeemed-toggle svg.open { transform: rotate(180deg); }
+.mf-redeemed-list { display: grid; gap: 8px; margin-top: 8px; }
+.mf-redeemed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); opacity: 0.85; }
+.mf-redeemed-row .mf-card-name { flex: 1; }
+.mf-confirm-wide { flex-basis: 100%; margin-top: 4px; }

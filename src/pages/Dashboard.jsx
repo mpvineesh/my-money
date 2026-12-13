@@ -122,7 +122,7 @@ export default function Dashboard() {
     const items = [];
     const dueReminders = reminders.filter((reminder) => reminder.status !== 'completed' && getDaysUntil(reminder.nextDueDate) <= 7);
     const dueRecurring = recurringEntries.filter((entry) => getDaysUntil(entry.nextDueDate) <= 0);
-    const staleInvestments = visibleInvestments.filter((investment) => getDaysUntil(investment.lastUpdated) < -30);
+    const staleInvestments = visibleInvestments.filter((investment) => investment.status !== 'redeemed' && getDaysUntil(investment.lastUpdated) < -30);
     const currentMonth = getCurrentMonthValue();
     const currentMonthExpenses = expenses.filter((expense) => getExpensePeriodKey(expense) === currentMonth);
     const overBudgetItems = expenseBudgets

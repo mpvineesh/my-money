@@ -16,6 +16,9 @@ export const SOURCE_LABELS = {
   manual: 'Manual',
   lumpsum: 'Lumpsum',
   edit: 'Edited',
+  redeem: 'Redeemed',
+  switch_out: 'Switched out',
+  switch_in: 'Switched in',
   expense: 'Manual',
 };
 

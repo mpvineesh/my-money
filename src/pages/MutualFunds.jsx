@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Plus, RefreshCw, Pencil, Trash2, Save, X, TrendingUp, TrendingDown, CirclePlus } from 'lucide-react';
+import { ArrowLeft, Plus, RefreshCw, Pencil, Trash2, Save, X, TrendingUp, TrendingDown, CirclePlus, ArrowRightLeft, ChevronDown } from 'lucide-react';
 import { useApp } from '../context/useApp';
 import { formatCurrency, formatCompactCurrency, calculateReturns, DEFAULT_FAMILY_MEMBER } from '../utils/constants';
 import { searchSchemes, fetchLatestNav } from '../utils/navService';
 import './MutualFunds.css';
 import { getLocalDateValue } from '../utils/dateMath';
-import { findDuplicateHolding, mergeIntoHolding } from '../utils/holdings';
+import { findDuplicateHolding, mergeIntoHolding, isRedeemed } from '../utils/holdings';
 
 const EMPTY = { id: '', name: '', schemeCode: '', schemeName: '', units: '', investedAmount: '', sipAmount: '' };
 
@@ -16,14 +16,21 @@ function todayIso() {
 
 export default function MutualFunds() {
   const navigate = useNavigate();
-  const { investments, visibleInvestments, ownerName, addInvestment, updateInvestment, deleteInvestment, refreshNavPrices, addLumpsumToInvestment } = useApp();
+  const { investments, visibleInvestments, ownerName, addInvestment, updateInvestment, deleteInvestment, refreshNavPrices, addLumpsumToInvestment, redeemInvestment, switchInvestment } = useApp();
 
-  const funds = useMemo(
+  const allFunds = useMemo(
     () => visibleInvestments
       .filter((inv) => inv.type === 'mutual_funds')
       .sort((a, b) => (Number(b.currentValue) || 0) - (Number(a.currentValue) || 0)),
     [visibleInvestments],
   );
+  // Fully redeemed / switched-out funds leave the list; their history stays for charts.
+  const funds = useMemo(() => allFunds.filter((fund) => !isRedeemed(fund)), [allFunds]);
+  const redeemedFunds = useMemo(
+    () => allFunds.filter(isRedeemed).sort((a, b) => String(b.redeemedOn || '').localeCompare(String(a.redeemedOn || ''))),
+    [allFunds],
+  );
+  const [showRedeemed, setShowRedeemed] = useState(false);
 
   const totals = useMemo(() => {
     const invested = funds.reduce((s, f) => s + (Number(f.investedAmount) || 0), 0);
@@ -34,6 +41,7 @@ export default function MutualFunds() {
 
   const [editing, setEditing] = useState(null);
   const [lumpsum, setLumpsum] = useState(null); // { fund, amount, date, busy, msg }
+  const [exit, setExit] = useState(null); // redeem / switch form state
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
   const [navBusy, setNavBusy] = useState(false);
   const [navMsg, setNavMsg] = useState('');
@@ -127,6 +135,42 @@ export default function MutualFunds() {
     setLumpsum(null);
   }
 
+  function openExit(fund) {
+    const value = Number(fund.currentValue) || 0;
+    setExit({
+      fund, mode: 'redeem', full: true, amount: value ? String(value) : '', date: todayIso(),
+      targetId: '', newScheme: null, query: '', results: [], busy: false, msg: '',
+    });
+  }
+
+  async function onExitSchemeSearch(value) {
+    setExit((prev) => ({ ...prev, query: value }));
+    if (value.trim().length < 3) { setExit((prev) => ({ ...prev, results: [] })); return; }
+    let results = [];
+    try { results = await searchSchemes(value); } catch { results = []; }
+    setExit((prev) => (prev && prev.query === value ? { ...prev, results } : prev));
+  }
+
+  async function submitExit(event) {
+    event.preventDefault();
+    const amount = Number(exit.amount) || 0;
+    if (amount <= 0) return;
+    if (exit.mode === 'switch' && !exit.targetId && !exit.newScheme) {
+      setExit((prev) => ({ ...prev, msg: 'Choose the fund you switched into.' }));
+      return;
+    }
+    setExit((prev) => ({ ...prev, busy: true, msg: '' }));
+    const options = { amount, full: exit.full, date: exit.date };
+    const res = exit.mode === 'switch'
+      ? await switchInvestment(exit.fund.id, { ...options, targetId: exit.targetId || undefined, newScheme: exit.targetId ? undefined : exit.newScheme })
+      : await redeemInvestment(exit.fund.id, options);
+    if (!res?.ok) {
+      setExit((prev) => ({ ...prev, busy: false, msg: res?.error || 'Could not save.' }));
+      return;
+    }
+    setExit(null);
+  }
+
   function openEdit(fund) {
     setNavInfo(null);
     setEditing({
@@ -198,6 +242,7 @@ export default function MutualFunds() {
                   </div>
                   <div className="mf-card-actions">
                     <button type="button" className="mf-icon" title="Add lumpsum" onClick={() => setLumpsum({ fund, amount: '', date: todayIso(), busy: false, msg: '' })}><CirclePlus size={14} /></button>
+                    <button type="button" className="mf-icon" title="Redeem or switch" onClick={() => openExit(fund)}><ArrowRightLeft size={14} /></button>
                     <button type="button" className="mf-icon" onClick={() => openEdit(fund)}><Pencil size={14} /></button>
                     <button type="button" className="mf-icon danger" onClick={() => setConfirmDeleteId((c) => (c === fund.id ? '' : fund.id))}><Trash2 size={14} /></button>
                   </div>
@@ -219,6 +264,137 @@ export default function MutualFunds() {
           })}
         </div>
       )}
+
+      {redeemedFunds.length ? (
+        <section className="mf-redeemed">
+          <button type="button" className="mf-redeemed-toggle" onClick={() => setShowRedeemed((v) => !v)}>
+            <span>Redeemed &amp; switched out ({redeemedFunds.length})</span>
+            <ChevronDown size={16} className={showRedeemed ? 'open' : ''} />
+          </button>
+          {showRedeemed ? (
+            <div className="mf-redeemed-list">
+              {redeemedFunds.map((fund) => {
+                const last = (fund.redemptions || [])[fund.redemptions.length - 1] || null;
+                return (
+                  <div key={fund.id} className="mf-redeemed-row">
+                    <div className="mf-card-name">
+                      <strong>{fund.name}</strong>
+                      <span>
+                        {last?.kind === 'switch' ? 'Switched' : 'Redeemed'} {fund.redeemedOn || ''}
+                        {last?.amount ? ` · ${formatCurrency(last.amount)}` : ''}
+                        {last?.switchedTo ? ` → ${last.switchedTo}` : ''}
+                      </span>
+                    </div>
+                    <button type="button" className="mf-icon danger" title="Delete permanently (also removes its past values from charts)" onClick={() => setConfirmDeleteId((c) => (c === fund.id ? '' : fund.id))}><Trash2 size={14} /></button>
+                    {confirmDeleteId === fund.id ? (
+                      <div className="mf-confirm mf-confirm-wide">
+                        <span>Delete permanently? Its past values leave your net-worth history.</span>
+                        <button type="button" className="mf-cancel" onClick={() => setConfirmDeleteId('')}>Cancel</button>
+                        <button type="button" className="mf-danger" onClick={() => { deleteInvestment(fund.id); setConfirmDeleteId(''); }}>Delete</button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {exit ? (() => {
+        const fundValue = Number(exit.fund.currentValue) || 0;
+        const switchTargets = funds.filter((fund) => fund.id !== exit.fund.id);
+        const isSwitch = exit.mode === 'switch';
+        return (
+          <div className="mf-modal-backdrop" onClick={() => setExit(null)}>
+            <div className="mf-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="mf-modal-head">
+                <h3>{isSwitch ? 'Switch fund' : 'Redeem fund'}</h3>
+                <button type="button" className="mf-icon" onClick={() => setExit(null)}><X size={18} /></button>
+              </div>
+              <form onSubmit={submitExit} className="mf-form">
+                <div className="mf-linked">
+                  <div>
+                    <strong>{exit.fund.name}</strong>
+                    <span>
+                      {Number(exit.fund.units) ? `${exit.fund.units} units · ` : ''}Current {formatCurrency(fundValue)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mf-seg">
+                  <button type="button" className={!isSwitch ? 'active' : ''} onClick={() => setExit({ ...exit, mode: 'redeem', msg: '' })}>Redeemed</button>
+                  <button type="button" className={isSwitch ? 'active' : ''} onClick={() => setExit({ ...exit, mode: 'switch', msg: '' })}>Switched</button>
+                </div>
+                <div className="mf-seg">
+                  <button type="button" className={exit.full ? 'active' : ''} onClick={() => setExit({ ...exit, full: true, amount: exit.amount || (fundValue ? String(fundValue) : '') })}>Entire holding</button>
+                  <button type="button" className={!exit.full ? 'active' : ''} onClick={() => setExit({ ...exit, full: false, amount: '' })}>Part of it</button>
+                </div>
+
+                <label className="mf-field">
+                  <span>{isSwitch ? 'Amount switched (₹)' : 'Amount received (₹)'}</span>
+                  <input className="mf-input" type="number" min="0" step="0.01" autoFocus
+                    value={exit.amount} onChange={(e) => setExit({ ...exit, amount: e.target.value })} />
+                </label>
+                <label className="mf-field">
+                  <span>{isSwitch ? 'Switch date' : 'Redemption date'}</span>
+                  <input className="mf-input" type="date" value={exit.date} max={todayIso()}
+                    onChange={(e) => setExit({ ...exit, date: e.target.value })} />
+                </label>
+
+                {isSwitch ? (
+                  <div className="mf-field">
+                    <span>Switched into</span>
+                    {exit.newScheme ? (
+                      <div className="mf-linked">
+                        <div><strong>{exit.newScheme.schemeName}</strong><span>New fund · units bought at that day's NAV</span></div>
+                        <button type="button" className="mf-icon" onClick={() => setExit({ ...exit, newScheme: null })}><X size={15} /></button>
+                      </div>
+                    ) : (
+                      <>
+                        {switchTargets.length ? (
+                          <select className="mf-input" value={exit.targetId} onChange={(e) => setExit({ ...exit, targetId: e.target.value })}>
+                            <option value="">— A fund I already hold —</option>
+                            {switchTargets.map((fund) => <option key={fund.id} value={fund.id}>{fund.name}</option>)}
+                          </select>
+                        ) : null}
+                        {!exit.targetId ? (
+                          <div className="mf-search">
+                            <input className="mf-input" placeholder="…or search a new fund (min 3 chars)" value={exit.query} onChange={(e) => onExitSchemeSearch(e.target.value)} />
+                            {exit.results.length ? (
+                              <div className="mf-results">
+                                {exit.results.map((scheme) => (
+                                  <button type="button" key={scheme.schemeCode} className="mf-result"
+                                    onClick={() => setExit({ ...exit, newScheme: { schemeCode: scheme.schemeCode, schemeName: scheme.schemeName }, query: '', results: [] })}>
+                                    {scheme.schemeName}
+                                  </button>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                ) : null}
+
+                <p className="mf-hint">
+                  {exit.full
+                    ? `${exit.fund.name} will leave your fund list${Number(exit.fund.sipAmount) ? ' and its SIP will stop' : ''}. Its past values stay in your net-worth history.`
+                    : 'The invested amount drops by the cost of the units redeemed; the rest stays invested.'}
+                </p>
+                {exit.msg ? <p className="mf-navmsg">{exit.msg}</p> : null}
+                <div className="mf-modal-actions">
+                  <button type="button" className="mf-cancel" onClick={() => setExit(null)}>Cancel</button>
+                  <button type="submit" className="mf-save" disabled={exit.busy || !(Number(exit.amount) > 0)}>
+                    <ArrowRightLeft size={16} /> {exit.busy ? 'Saving…' : (isSwitch ? 'Save switch' : 'Save redemption')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })() : null}
 
       {editing ? (
         <div className="mf-modal-backdrop" onClick={() => setEditing(null)}>
